@@ -1350,8 +1350,9 @@ mod tests {
     fn the_host_command_hands_root_the_exact_udev_rule_and_reports_the_exit_status() {
         let dir = temp_dir("command");
         let status = dir.join("uinput.status");
-        // `echo` in place of pkexec prints the command line root would get; Hyprland runs the command through sh -c.
-        let command = host_command(&status, "echo", UINPUT_SCRIPT).unwrap();
+        // `/bin/echo` in place of pkexec prints the command line root would get; Hyprland runs the
+        // command through sh -c. Not the shell's own echo: dash's turns `\n` into a line break.
+        let command = host_command(&status, "/bin/echo", UINPUT_SCRIPT).unwrap();
         let printed = run("sh", &["-c", &command]).stdout;
         let script = printed.trim().strip_prefix("sh -c ").unwrap();
         assert_eq!(script, UINPUT_SCRIPT);
