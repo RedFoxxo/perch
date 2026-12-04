@@ -6,6 +6,8 @@
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)](#-install)
 [![License: MIT](https://img.shields.io/github/license/RedFoxxo/perch)](LICENSE)
 
+[![perch MCP server](https://glama.ai/mcp/servers/RedFoxxo/perch/badges/card.svg)](https://glama.ai/mcp/servers/RedFoxxo/perch)
+
 A token-lean [MCP](https://modelcontextprotocol.io) server for desktop
 control. Your AI assistant sees and uses the apps on your Linux or Windows
 desktop with five compact tools: windows and their buttons, fields and text as
