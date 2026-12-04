@@ -1,0 +1,4596 @@
+[
+ {
+  "name": "windows: flags, titles, none, a failed listing, a failing server",
+  "answers": {
+   "list_windows": {
+    "windows": [
+     {
+      "window_id": 7,
+      "app_id": "kitty",
+      "title": "Terminal \"main\"",
+      "pid": 10,
+      "focused": true,
+      "hidden": false,
+      "workspace": 3,
+      "bounds": {
+       "x": 0,
+       "y": 0,
+       "width": 800,
+       "height": 600
+      }
+     },
+     {
+      "window_id": 8,
+      "app_id": null,
+      "title": null,
+      "hidden": true,
+      "workspace": "special:scratch"
+     },
+     {
+      "window_id": 94210001,
+      "app_id": "org.gnome.Nautilus",
+      "title": "Home — Files\ttab",
+      "workspace": 0
+     },
+     {
+      "window_id": 12,
+      "app_id": "xterm",
+      "focused": false
+     }
+    ],
+    "note": "ignored"
+   }
+  },
+  "steps": [
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": []
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [],
+      "error": "GNOME Shell refused the call.",
+      "permissions_hint": "Install the window extension."
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [],
+      "error": "No compositor."
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "$text": "{\"ok\": false, \"message\": \"The portal is not running. Start it.\"}"
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "$text": "plain failure text",
+      "$error": true
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "$text": "{\"ok\":false}"
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "$throw": "MCP error -32000: Connection closed"
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "window: Thunar's tree, cut short, from a file, without elements, errors",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "s1",
+    "accessibility_tree": {
+     "$fixture": "thunar-tree-full.json"
+    }
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "files": {
+   "tree.json": "thunar-tree-full.json"
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s2",
+      "accessibility_tree": {
+       "$fixture": "thunar-tree-full.json"
+      },
+      "accessibility_tree_truncated": true
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s3",
+      "accessibility_tree_spill": {
+       "path": "$DIR/tree.json",
+       "bytes": 42732
+      },
+      "accessibility_tree": null
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e34"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s4",
+      "accessibility_tree": [
+       {
+        "index": 0,
+        "role": "application",
+        "name": "xcalc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s5"
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s6",
+      "window_error": "window 7 was not found"
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e34"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "accessibility_error": "the accessibility bus did not answer",
+      "accessibility_tree": []
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "$text": "{\"ok\": false, \"error\": \"AT-SPI is off\", \"permissions_hint\": \"Turn accessibility on.\"}",
+      "$error": true
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "$text": "",
+      "$error": true
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "$throw": "MCP error -32001: Request timed out"
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "accessibility_tree": [
+       {
+        "index": 1,
+        "role": "frame",
+        "name": "No snapshot",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing"
+        ]
+       },
+       {
+        "index": 2,
+        "parent_index": 1,
+        "role": "button",
+        "name": "Go",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing"
+        ],
+        "actions": [
+         "click"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e2"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "window: what a line shows (states, text, values, long text, nesting)",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "s",
+    "accessibility_tree": [
+     {
+      "index": 0,
+      "role": "application",
+      "name": "editor"
+     },
+     {
+      "index": 1,
+      "parent_index": 0,
+      "role": "frame",
+      "name": "Editor"
+     },
+     {
+      "index": 2,
+      "parent_index": 1,
+      "role": "text",
+      "states": [
+       "enabled",
+       "showing",
+       "editable"
+      ],
+      "text": {
+       "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     },
+     {
+      "index": 3,
+      "parent_index": 1,
+      "role": "entry",
+      "states": [
+       "enabled",
+       "showing"
+      ],
+      "value": {
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     },
+     {
+      "index": 4,
+      "parent_index": 1,
+      "role": "text",
+      "states": [
+       "sensitive",
+       "showing"
+      ],
+      "text": {
+       "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      }
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "panel",
+      "states": [
+       "showing"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 5,
+      "role": "slider",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "current": 236.0,
+       "minimum": 0
+      }
+     },
+     {
+      "index": 7,
+      "parent_index": 5,
+      "role": "slider",
+      "name": "Volume",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "current": 0.1
+      }
+     },
+     {
+      "index": 8,
+      "parent_index": 5,
+      "role": "slider",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "text": "",
+       "current": 0
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "All \"quoted\"\n",
+      "states": [
+       "showing",
+       "checked",
+       "selected",
+       "focused",
+       "expanded",
+       "editable",
+       "pressed",
+       "visible"
+      ]
+     },
+     {
+      "index": 10,
+      "parent_index": 1,
+      "role": "label",
+      "name": "Same",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "text": {
+       "content": "Same"
+      }
+     },
+     {
+      "index": 11,
+      "parent_index": 1,
+      "role": "label",
+      "name": "Title",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "text": {
+       "content": "Body é 😀"
+      }
+     },
+     {
+      "index": 12,
+      "parent_index": 1,
+      "role": "label",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "text": {
+       "content": null
+      }
+     },
+     {
+      "index": 13,
+      "parent_index": 1,
+      "role": "page tab",
+      "states": [
+       "enabled",
+       "showing"
+      ]
+     },
+     {
+      "index": 14,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Hidden",
+      "states": [
+       "enabled",
+       "sensitive"
+      ]
+     },
+     {
+      "index": 15,
+      "parent_index": 14,
+      "role": "button",
+      "name": "Child of hidden",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 16,
+      "parent_index": 999,
+      "role": "button",
+      "name": "Orphan",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 17,
+      "parent_index": 16,
+      "role": "frame",
+      "name": "",
+      "states": []
+     },
+     {
+      "index": 18,
+      "parent_index": 17,
+      "role": "panel",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 19,
+      "parent_index": 18,
+      "role": "menu item",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 20,
+      "parent_index": 19,
+      "role": "link",
+      "name": "Deep",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "text": null,
+       "current": null
+      }
+     },
+     {
+      "index": 21,
+      "parent_index": 1,
+      "role": "application",
+      "name": "nested app",
+      "states": []
+     },
+     {
+      "index": 22,
+      "parent_index": 21,
+      "role": "edit",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 23,
+      "parent_index": 1,
+      "role": "unknown",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ]
+     },
+     {
+      "index": 24,
+      "parent_index": 1,
+      "role": "slider",
+      "name": "Big",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "current": 1e+21
+      }
+     },
+     {
+      "index": 25,
+      "parent_index": 1,
+      "role": "slider",
+      "name": "Small",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "value": {
+       "current": -1.5e-06
+      }
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 3.0
+    }
+   }
+  ]
+ },
+ {
+  "name": "status: ready, blocked, a backend's own notes, failures",
+  "answers": {
+   "doctor": {
+    "readiness": {
+     "can_build_accessibility_tree": true,
+     "can_send_development_input": true,
+     "can_query_windows": true,
+     "blockers": [],
+     "extra": 1
+    },
+    "version": "0.7.53"
+   }
+  },
+  "steps": [
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "readiness": {
+       "can_build_accessibility_tree": false,
+       "can_send_development_input": true,
+       "can_query_windows": false,
+       "blockers": [
+        "AT-SPI is off",
+        "no window backend"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "readiness": {
+       "can_build_accessibility_tree": true,
+       "can_send_development_input": false,
+       "can_query_windows": true,
+       "blockers": [
+        "uinput is not writable"
+       ]
+      },
+      "notes": [
+       "A note.",
+       "Another."
+      ],
+      "setup_hint": "Add yourself to the input group."
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "readiness": {
+       "can_build_accessibility_tree": true,
+       "can_send_development_input": true,
+       "can_query_windows": true,
+       "blockers": []
+      },
+      "notes": [
+       "Only a note."
+      ],
+      "setup_hint": "Not shown."
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "$text": "{\"ok\": false, \"message\": \"doctor crashed\"}"
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "$text": "{\"ok\":false}"
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "answers": {
+     "doctor": {
+      "$throw": "spawn ENOENT"
+     }
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "name": "screenshot: a window, the whole screen, to a file, defaults and limits, failures",
+  "answers": {
+   "screenshot": {
+    "width": 1024,
+    "height": 561,
+    "scale": 0.5,
+    "file_path": null,
+    "$images": [
+     {
+      "data": "iVBORw0KGgo=",
+      "mimeType": "image/png"
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 640
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 200,
+     "file": "/tmp/shot.png"
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "width": 800,
+      "height": 450,
+      "scale": 0.5,
+      "file_path": "/tmp/shot.png"
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 1920,
+     "file": "/tmp/shot.png"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "file": "/tmp/screen.png"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 199
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 1921
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 300.5
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": "7"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "file": 7
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "width": 10,
+      "height": 10,
+      "scale": 1,
+      "$images": [
+       {
+        "data": "QUJD"
+       },
+       {
+        "data": "REVG",
+        "mimeType": "image/jpeg"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "$text": "{\"ok\": false, \"message\": \"screenshot was not taken: the portal refused. Allow screen capture.\"}"
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "$text": "not json",
+      "$error": true,
+      "$images": [
+       {
+        "data": "iVBORw0KGgo=",
+        "mimeType": "image/png"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "$text": "{\"ok\":false}"
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "name": "act: a plain click on an e-ref runs the element's action; the tree comes back",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e9"
+      }
+     ],
+     "then": "tree"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "button": "left",
+       "count": 1
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: an element whose first action is not a click is not clicked in the background",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e6"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e8"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e1"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e77"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s",
+      "accessibility_tree": [
+       {
+        "index": 5,
+        "role": "button",
+        "name": "Odd",
+        "states": [
+         "enabled",
+         "showing"
+        ],
+        "actions": [
+         "constructor"
+        ]
+       },
+       {
+        "index": 6,
+        "role": "button",
+        "name": "Proto",
+        "states": [
+         "enabled",
+         "showing"
+        ],
+        "actions": [
+         "toString",
+         "click"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e6"
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: right, middle and double clicks, scroll and points use the pointer, after a focus step",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "activate_window": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "click": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "scroll": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": "e5",
+       "button": "right"
+      },
+      {
+       "click": "e5",
+       "count": 2
+      },
+      {
+       "click": "e5",
+       "button": "middle",
+       "count": 3
+      },
+      {
+       "scroll": "e6",
+       "direction": "down"
+      },
+      {
+       "scroll": "e6",
+       "direction": "left",
+       "pages": 2.5
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "button": "right"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "count": 2
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "scroll": "e6",
+       "direction": "up"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5"
+      },
+      {
+       "focus": true
+      },
+      {
+       "click": "e5",
+       "count": 2
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: mouse steps without a focus step are refused",
+  "answers": {
+   "screenshot": {
+    "width": 100,
+    "height": 100,
+    "scale": 1
+   },
+   "click": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 1024
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": [
+        10,
+        10
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "scroll": [
+        10,
+        10
+       ],
+       "direction": "down"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "drag": [
+        1,
+        1
+       ],
+       "to": [
+        2,
+        2
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "activate_window": {
+      "$text": "{\"ok\": false, \"message\": \"could not focus\"}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        10,
+        10
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: a window id that now belongs to another app, or to no window",
+  "answers": {
+   "list_windows": {
+    "windows": [
+     {
+      "window_id": 7,
+      "app_id": "kitty",
+      "pid": 10
+     }
+    ]
+   },
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 7,
+        "app_id": "XCalc",
+        "pid": 20
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 7,
+        "app_id": "kitty",
+        "pid": 11
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 7,
+        "app_id": "kitty",
+        "pid": 10
+       },
+       {
+        "window_id": 8,
+        "app_id": "new",
+        "pid": 30
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 8,
+        "app_id": "other",
+        "pid": 31
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 8,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 7,
+        "pid": 10
+       },
+       {
+        "window_id": 9,
+        "app_id": null,
+        "pid": 5
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 9,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": [
+       {
+        "window_id": 9,
+        "app_id": "named",
+        "pid": 5
+       }
+      ]
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 9,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "list_windows": {
+      "windows": []
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 123,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: e-refs belong to the window that was read last",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "activate_window": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 99
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "set": "e8",
+       "value": "x"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "action": "e5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "scroll": "e5",
+       "direction": "up"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      },
+      {
+       "click": "e5"
+      },
+      {
+       "key": "b"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: screenshot pixels become capture pixels with the screenshot's scale",
+  "answers": {
+   "list_windows": {
+    "windows": [
+     {
+      "window_id": 7,
+      "app_id": "app",
+      "pid": 1
+     },
+     {
+      "window_id": 8,
+      "app_id": "b",
+      "pid": 2
+     }
+    ]
+   },
+   "screenshot": {
+    "width": 1024,
+    "height": 561,
+    "scale": 0.5
+   },
+   "activate_window": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "click": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "scroll": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        1,
+        1
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 1024
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        100,
+        51
+       ]
+      },
+      {
+       "click": [
+        0,
+        0
+       ],
+       "button": "right",
+       "count": 2
+      },
+      {
+       "click": [
+        1023,
+        560
+       ]
+      },
+      {
+       "click": [
+        2.5,
+        0.2
+       ]
+      },
+      {
+       "scroll": [
+        100.4,
+        51
+       ],
+       "direction": "up",
+       "pages": 0.5
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        1024,
+        10
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        -1,
+        10
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        10,
+        561
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "scroll": [
+        10,
+        -0.5
+       ],
+       "direction": "down"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 8,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        10,
+        10
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "width": 300,
+      "height": 200,
+      "scale": 0.3
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 300
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        100,
+        50
+       ]
+      },
+      {
+       "click": [
+        299,
+        199
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: keys and typing, in the background and focused",
+  "answers": {
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "type_text": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "focused_window": {
+    "$fixture": "focused_window.json"
+   }
+  },
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "ctrl+l"
+      },
+      {
+       "type": "hunter2 é😀"
+      },
+      {
+       "key": "Return"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "press_key": {
+      "ok": true,
+      "message": "Key sent with send_key_state to the window."
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "ctrl+s"
+      },
+      {
+       "type": ""
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "è",
+       "focused": true
+      },
+      {
+       "key": "F5",
+       "focused": true
+      },
+      {
+       "key": "a",
+       "focused": false
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "$fixture": "focused_window.json"
+     }
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "focused_window": {
+       "window_id": 42
+      }
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "è",
+       "focused": true
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "focused_window": null
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "x",
+       "focused": true
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "$text": "not json"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "x",
+       "focused": true
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "$text": "{\"ok\": false, \"message\": \"no compositor\"}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "x",
+       "focused": true
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "focused_window": {
+      "$throw": "MCP error -32000: Connection closed"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "x",
+       "focused": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: stops at the first step that fails, and says what did not run",
+  "answers": {
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "type_text": {
+    "$text": "{\"ok\": false, \"message\": \"Did not send input: the active keymap is not US. More detail.\"}"
+   }
+  },
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "ctrl+l"
+      },
+      {
+       "type": "é"
+      },
+      {
+       "key": "Return"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "é"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      },
+      {
+       "key": "b"
+      },
+      {
+       "type": "é"
+      },
+      {
+       "key": "c"
+      },
+      {
+       "key": "d"
+      },
+      {
+       "wait": 1
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "type_text": {
+      "$throw": "MCP error -32000: Connection closed"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "ctrl+l"
+      },
+      {
+       "type": "x"
+      },
+      {
+       "key": "Return"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "type_text": {
+      "$text": "{\"ok\":false}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "x"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "type_text": {
+      "$text": "boom",
+      "$error": true
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "x"
+      },
+      {
+       "key": "a"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "activate_window": {
+      "$text": "{\"ok\": false, \"error\": \"window not found\", \"permissions_hint\": \"Run read_windows.\"}",
+      "$error": true
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "activate_window": {
+      "ok": false,
+      "message": " spaced ",
+      "error": "and error",
+      "permissions_hint": null
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "activate_window": {
+      "ok": true,
+      "message": "focused",
+      "error": "ignored"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "wait": 0
+      },
+      {
+       "wait": 2
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: a drag runs in whole-screen pixels",
+  "answers": {
+   "screenshot": {
+    "width": 500,
+    "height": 500,
+    "scale": 0.5
+   },
+   "activate_window": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "drag": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 7,
+     "max_edge": 500
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        10,
+        10
+       ],
+       "to": [
+        50,
+        60
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "screenshot": {
+      "width": 960,
+      "height": 270,
+      "scale": 0.25
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 960
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        10,
+        10
+       ],
+       "to": [
+        50,
+        60
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        10,
+        10
+       ],
+       "to": [
+        10,
+        300
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        960,
+        10
+       ],
+       "to": [
+        10,
+        10
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        0.4,
+        0.6
+       ],
+       "to": [
+        959.9,
+        269.9
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: set and named actions",
+  "answers": {
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "perform_action": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "set_value": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "set": "e8",
+       "value": "final"
+      },
+      {
+       "action": "e6"
+      },
+      {
+       "action": "e6",
+       "name": "edit"
+      },
+      {
+       "action": "e9",
+       "name": ""
+      },
+      {
+       "set": "e8",
+       "value": ""
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "answers": {
+     "set_value": {
+      "$text": "{\"ok\": false, \"message\": \"e8 is read-only\"}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "set": "e8",
+       "value": "x"
+      },
+      {
+       "action": "e6"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: what comes back (tree, screenshot, none) and when showing it fails",
+  "answers": {
+   "list_windows": {
+    "windows": [
+     {
+      "window_id": 7,
+      "app_id": "app",
+      "pid": 1
+     },
+     {
+      "window_id": 8,
+      "app_id": "b",
+      "pid": 2
+     }
+    ]
+   },
+   "get_app_state": {
+    "snapshot_id": "snap-1",
+    "accessibility_tree": [
+     {
+      "index": 1,
+      "role": "frame",
+      "name": "App",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ]
+     },
+     {
+      "index": 5,
+      "parent_index": 1,
+      "role": "button",
+      "name": "Save",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "click"
+      ]
+     },
+     {
+      "index": 6,
+      "parent_index": 1,
+      "role": "table cell",
+      "name": "Places",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing"
+      ],
+      "actions": [
+       "expand or contract",
+       "edit",
+       "activate"
+      ]
+     },
+     {
+      "index": 8,
+      "parent_index": 1,
+      "role": "entry",
+      "name": "Name",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "editable"
+      ],
+      "actions": [
+       "activate"
+      ],
+      "value": {
+       "text": "draft"
+      }
+     },
+     {
+      "index": 9,
+      "parent_index": 1,
+      "role": "check box",
+      "name": "Remember",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "checked"
+      ],
+      "actions": [
+       "Toggle",
+       "menu"
+      ]
+     }
+    ]
+   },
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   },
+   "screenshot": {
+    "width": 640,
+    "height": 400,
+    "scale": 0.8,
+    "$images": [
+     {
+      "data": "iVBORw0KGgo=",
+      "mimeType": "image/png"
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "tree"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "screenshot"
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 8,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "snapshot_id": "s9",
+      "window_error": "window 7 closed"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "tree"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   },
+   {
+    "answers": {
+     "get_app_state": {
+      "$throw": "MCP error -32000: Connection closed"
+     },
+     "screenshot": {
+      "$text": "{\"ok\": false, \"message\": \"no capture\"}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "tree"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "screenshot"
+    }
+   },
+   {
+    "answers": {
+     "press_key": {
+      "$text": "{\"ok\": false, \"message\": \"no keys\"}"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ],
+     "then": "tree"
+    }
+   }
+  ]
+ },
+ {
+  "name": "act: a window whose position the compositor does not know (niri)",
+  "answers": {
+   "list_windows": {
+    "windows": [
+     {
+      "window_id": 7,
+      "app_id": "app",
+      "pid": 1,
+      "bounds": {
+       "x": null,
+       "y": null,
+       "width": 800,
+       "height": 600
+      }
+     }
+    ]
+   },
+   "press_key": {
+    "ok": true,
+    "message": "Action sent."
+   }
+  },
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": "q"
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "arguments that do not fit are refused before anything is sent",
+  "answers": {},
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "x",
+       "click": "e1"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        1,
+        2,
+        3
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": [
+        1
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "button": "side"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "count": 4
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "click": "e5",
+       "count": 1.5
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "key": 7
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "type": "x",
+       "focused": "yes"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "set": "e5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "set": [
+        1,
+        2
+       ],
+       "value": "x"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "action": "e5",
+       "name": 3
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "scroll": "e5"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "scroll": "e5",
+       "direction": "sideways"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "scroll": "e5",
+       "direction": "up",
+       "pages": 0
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "drag": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "drag": "e1",
+       "to": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "focus": false
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "wait": -1
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "wait": 10001
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "wait": 1.5
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {}
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "hover": "e1"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      "click"
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": []
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      },
+      {
+       "wait": 1
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": "click e5"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7,
+     "steps": [
+      {
+       "wait": 1
+      }
+     ],
+     "then": "picture"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": "7",
+     "steps": [
+      {
+       "wait": 1
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "steps": [
+      {
+       "wait": 1
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 7
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {}
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": null
+    }
+   },
+   {
+    "call": "nope",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "name": "Windows: windows, a nested tree, status",
+  "backend": "windows",
+  "steps": [
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "runtime": {
+     "windows": []
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "runtime": {
+     "windows": [
+      {
+       "app": "Notepad",
+       "id": 4242
+      },
+      {
+       "app": "explorer",
+       "id": 9,
+       "title": "Files",
+       "extra": 1
+      }
+     ]
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "runtime": {
+     "errors": {
+      "list_windows": "access denied",
+      "get_window_state": "window not found"
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   },
+   {
+    "runtime": {
+     "errors": {
+      "list_windows": null,
+      "get_window_state": null
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   },
+   {
+    "runtime": {
+     "errors": {},
+     "throws": {
+      "list_windows": "open-computer-use op exited with 1: crashed",
+      "get_window_state": "open-computer-use op exited with null: "
+     }
+    }
+   },
+   {
+    "call": "read_windows",
+    "args": {}
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "read_status",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "name": "Windows: element clicks and actions run through UI Automation in the background",
+  "backend": "windows",
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e4"
+      },
+      {
+       "click": "e6"
+      },
+      {
+       "click": "e5"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e2"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e3"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e0"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "action": "e2"
+      },
+      {
+       "action": "e6",
+       "name": "Toggle"
+      },
+      {
+       "action": "e2",
+       "name": "Collapse"
+      },
+      {
+       "action": "e3"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "action": "e0"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "action": "e99"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "set": "e3",
+       "value": "new text"
+      },
+      {
+       "scroll": "e3",
+       "direction": "down"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "scroll": "e3",
+       "direction": "up",
+       "pages": 2
+      },
+      {
+       "click": "e4",
+       "button": "right"
+      },
+      {
+       "click": "e4",
+       "count": 2
+      }
+     ]
+    }
+   },
+   {
+    "runtime": {
+     "errors": {
+      "perform_secondary_action": "the element is gone",
+      "set_value": null
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e4"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "set": "e3",
+       "value": "x"
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Windows: says when a background step brought the app to the front",
+  "backend": "windows",
+  "runtime": {
+   "actionTakesFocus": true
+  },
+  "steps": [
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e4"
+      },
+      {
+       "click": "e4"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "actionTakesFocus": false
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "type": "a"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "actionTakesFocus": true
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "type": "a"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "key": "a"
+      },
+      {
+       "key": "b",
+       "focused": true
+      },
+      {
+       "key": "c"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "focus": true,
+     "actionTakesFocus": true
+    }
+   },
+   {
+    "call": "read_window",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "click": "e4"
+      }
+     ],
+     "then": "none"
+    }
+   }
+  ]
+ },
+ {
+  "name": "Windows: keys and typing, in the background and focused",
+  "backend": "windows",
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "type": "hello"
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "key": "ctrl+s",
+       "focused": true
+      }
+     ]
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "key": "ctrl+s",
+       "focused": true
+      },
+      {
+       "type": "é😀",
+       "focused": true
+      },
+      {
+       "key": "Return"
+      }
+     ]
+    }
+   },
+   {
+    "runtime": {
+     "errors": {
+      "type_text": "the window refused text"
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "key": "a"
+      },
+      {
+       "type": "b"
+      },
+      {
+       "key": "c"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "Windows: screenshots shrink to max_edge; points land at the window's position of the moment",
+  "backend": "windows",
+  "steps": [
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        1,
+        1
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 400
+    }
+   },
+   {
+    "runtime": {
+     "bounds": {
+      "x": 300,
+      "y": 50,
+      "width": 800,
+      "height": 600
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        100,
+        40
+       ]
+      },
+      {
+       "click": [
+        399,
+        299
+       ],
+       "button": "right",
+       "count": 2
+      },
+      {
+       "scroll": [
+        10,
+        10
+       ],
+       "direction": "down"
+      },
+      {
+       "scroll": [
+        10,
+        10
+       ],
+       "direction": "up",
+       "pages": 2
+      },
+      {
+       "scroll": [
+        10,
+        10
+       ],
+       "direction": "left",
+       "pages": 0.5
+      },
+      {
+       "scroll": [
+        10,
+        10
+       ],
+       "direction": "right"
+      },
+      {
+       "drag": [
+        10,
+        20
+       ],
+       "to": [
+        30,
+        40
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        400,
+        40
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "bounds": {
+      "x": 300,
+      "y": 50,
+      "width": 801,
+      "height": 599
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        100,
+        40
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "bounds": {
+      "x": 100,
+      "y": 50,
+      "width": 1000,
+      "height": 600
+     }
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        100,
+        40
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "drag": [
+        10,
+        20
+       ],
+       "to": [
+        30,
+        40
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "scroll": [
+        10,
+        20
+       ],
+       "direction": "down"
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        999,
+        599
+       ]
+      }
+     ],
+     "then": "screenshot"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 333
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 320
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {}
+   },
+   {
+    "runtime": {
+     "screen": [
+      1921,
+      1081
+     ]
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 1920
+    }
+   },
+   {
+    "runtime": {
+     "noScreenshot": true
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "runtime": {
+     "errors": {
+      "get_window_state": "window is minimized"
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242
+    }
+   },
+   {
+    "call": "act_window",
+    "args": {
+     "window": 4242,
+     "steps": [
+      {
+       "focus": true
+      },
+      {
+       "click": [
+        1,
+        1
+       ]
+      }
+     ],
+     "then": "none"
+    }
+   },
+   {
+    "runtime": {
+     "throws": {
+      "screenshot": "open-computer-use screenshot exited with 1: no desktop"
+     }
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "name": "Windows: a screenshot is saved only to a new absolute .png path",
+  "backend": "windows",
+  "files": {
+   "notes.png": "text:keep"
+  },
+  "steps": [
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 400,
+     "file": "$DIR/notes.png"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 400,
+     "file": "shot.png"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 400,
+     "file": "$DIR/shot.txt"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "window": 4242,
+     "max_edge": 400,
+     "file": "$DIR/shot.PNG"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 200,
+     "file": "$DIR/screen.png"
+    }
+   },
+   {
+    "call": "read_screenshot",
+    "args": {
+     "max_edge": 200,
+     "file": "$DIR/screen.png"
+    }
+   }
+  ]
+ }
+]
