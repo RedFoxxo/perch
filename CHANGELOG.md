@@ -4,7 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## 2.1.0 — 2026-12-04
+## 2.1.1 — 2026-12-04
+
+The first release with `doctor` and `fix`: 2.1.0 was tagged but never published,
+because two of its own tests failed on other systems. The program is the same.
 
 - **`perch doctor` and `perch fix`** check and repair a Linux desktop's setup:
   accessibility, the programs an input backend needs, `/dev/uinput` access,
