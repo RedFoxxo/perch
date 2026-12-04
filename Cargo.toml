@@ -1,0 +1,40 @@
+[package]
+# On crates.io as perch-mcp (`perch` is another crate there); the program is still `perch`.
+name = "perch-mcp"
+# The one place the version lives: `perch --version` and `serverInfo.version` read it.
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Token-lean MCP server for desktop control: five compact tools to see and use the apps on a Linux or Windows desktop"
+license = "MIT"
+repository = "https://github.com/RedFoxxo/perch"
+readme = "README.md"
+# crates.io: at most 5 keywords, each under 20 characters.
+keywords = ["mcp", "mcp-server", "desktop", "computer-use", "ai"]
+categories = ["command-line-utilities", "accessibility"]
+include = ["/src/**", "/tests/golden/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/CHANGELOG.md", "/LICENSE"]
+
+[[bin]]
+name = "perch"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+# PNG data (zlib) and open-computer-use's package (gzip), in Rust: nothing to link.
+flate2 = "1"
+# ring instead of reqwest's default aws-lc-rs: it builds for every release target with
+# nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+# SHA-256 of the downloaded desktop programs; rustls already builds it.
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# open-computer-use is published as an npm package file; perch takes one program out of it.
+tar = { version = "0.4", default-features = false }
+tokio = { version = "1", features = ["rt", "macros", "io-std", "io-util", "process", "sync", "time"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

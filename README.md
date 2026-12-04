@@ -1,89 +1,277 @@
-# perch
+# perch 🦊
 
-A small MCP server for desktop control. It lets an AI agent see and use the
-apps on your desktop with five compact tools, and keeps what it adds to the
-agent's context small.
+[![CI](https://github.com/RedFoxxo/perch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RedFoxxo/perch/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/RedFoxxo/perch)](https://github.com/RedFoxxo/perch/releases/latest)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.RedFoxxo%2Fperch-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.RedFoxxo/perch)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)](#-install)
+[![License: MIT](https://img.shields.io/github/license/RedFoxxo/perch)](LICENSE)
 
-perch does no desktop work itself. On Linux it runs
+A token-lean [MCP](https://modelcontextprotocol.io) server for desktop
+control. Your AI assistant sees and uses the apps on your Linux or Windows
+desktop with five compact tools: windows and their buttons, fields and text as
+short lines, pictures only on demand.
+
+perch does no desktop work itself. On Linux it drives
 [computer-use-linux](https://github.com/agent-sh/computer-use-linux)
 (accessibility trees, screenshots, Wayland and X11 input, window targeting on
-GNOME, KDE, Hyprland, Sway and others). On Windows it runs the Windows runtime
-of [open-computer-use](https://github.com/opensymph/open-computer-use) (UI
-Automation, window messages, window capture). Both come with perch, behind the
-same short interface. macOS is not supported yet.
+GNOME, KDE, Hyprland, Sway and others). On Windows it drives the Windows
+runtime of [open-computer-use](https://github.com/opensymph/open-computer-use)
+(UI Automation, window messages, window capture). macOS is not supported yet.
 
-## Requirements
+Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
-- Node.js 22.12 or newer.
-- **Linux:** x64 or arm64 with glibc (the builds computer-use-linux ships),
-  in a desktop session. Accessibility on, and an input backend, as
+## ✨ Why perch
+
+- 🤏 **Small in the context.** Five tools in 4.8 KB (~1,200 tokens) on every
+  request, and no server instructions. Measured against computer-use-linux
+  0.7.53 on the file manager Thunar:
+
+  | | computer-use-linux | perch |
+  |---|---|---|
+  | Tool list | 19 tools, 67.8 KB | 5 tools, 4.8 KB |
+  | Server instructions | 7.6 KB | none |
+  | One window's tree | 31.5 KB | 1.1 KB |
+
+- 📝 **Text first.** A window is one line per element,
+  `[e34 button "Save" disabled]`, and the assistant acts on `e34`. Screenshots
+  are for apps that show nothing to accessibility.
+- 🙈 **Your screen stays yours where it can.** Element clicks run in the
+  background. On Hyprland and Windows, keys, typing and window screenshots do
+  too. A step that would show a window needs an explicit `focus` step.
+- 🛑 **Refuses instead of guessing.** A window id that now belongs to another
+  app, a point outside the screenshot, keys after the focus moved: nothing is
+  sent, and the answer says how to go on.
+- 🪶 **One small program.** No Node.js or other runtime; about 4 MB of memory.
+- 🔐 **Simple permissions.** Every tool name starts with `read_` or `act_`, so
+  one rule per tier covers them all.
+
+## 🚀 Quick start
+
+1. 📦 **Install perch:** Linux
+   `curl -fsSL https://raw.githubusercontent.com/RedFoxxo/perch/main/install.sh | sh`,
+   Windows (PowerShell)
+   `irm https://raw.githubusercontent.com/RedFoxxo/perch/main/install.ps1 | iex`.
+2. 🔌 **Connect your client:** for Claude Code, run the command under
+   [Claude Code](#claude-code). Other clients are listed under
+   [Connect your client](#-connect-your-client).
+3. 🩺 **Check the desktop:** ask your assistant "can you control my desktop?".
+   `read_status` says what works and how to fix what doesn't
+   ([Requirements](#-requirements)).
+
+Then ask it "which windows are open?" or "press Save in the editor".
+
+## 📦 Install
+
+| Way | For |
+|---|---|
+| [Install script](#install-script) | Linux, Windows: the usual way |
+| [Claude Desktop bundle](#claude-desktop) | Claude Desktop on Windows, nothing else to install |
+| [By hand](#by-hand) | Downloading the file yourself |
+| [From source](#from-source-or-docker) | Rust users, or a Docker image |
+
+### Install script
+
+```sh
+# Linux
+curl -fsSL https://raw.githubusercontent.com/RedFoxxo/perch/main/install.sh | sh
+```
+
+```powershell
+# Windows, in PowerShell
+irm https://raw.githubusercontent.com/RedFoxxo/perch/main/install.ps1 | iex
+```
+
+The script downloads the file for your system from the
+[latest release](https://github.com/RedFoxxo/perch/releases/latest), checks it
+against the release's `SHA256SUMS`, and installs `perch` in `~/.local/bin`
+(Windows: `%LOCALAPPDATA%\Programs\perch`). If that folder isn't on your
+`PATH`, it adds it: log out and back in (Windows: open a new terminal), then
+check with `perch --version`.
+
+It then runs `perch fetch`, which downloads
+[the desktop program](#-the-desktop-program-perch-downloads) perch drives.
+
+🔄 **Update:** run the same line again.
+
+⚙️ **Options**, set for the script:
+
+| Variable | Effect |
+|---|---|
+| `PERCH_VERSION` | Install a given release, e.g. `PERCH_VERSION=2.0.0` |
+| `PERCH_INSTALL_DIR` | Install into another folder |
+| `PERCH_NO_MODIFY_PATH=1` | Leave your `PATH` alone |
+
+For example `curl -fsSL …/install.sh | PERCH_VERSION=2.0.0 sh`, or in
+PowerShell `$env:PERCH_VERSION = '2.0.0'` before `irm … | iex`.
+
+### Claude Desktop
+
+Download `perch.mcpb` from the
+[latest release](https://github.com/RedFoxxo/perch/releases/latest) and open
+it, or drag it into **Settings → Extensions**. Claude Desktop runs perch from
+the bundle. The bundle is for Windows (and Linux hosts that take bundles).
+
+### By hand
+
+Download the file for your system from the
+[latest release](https://github.com/RedFoxxo/perch/releases/latest) into a
+folder on your `PATH` and rename it to `perch` (`perch.exe` on Windows):
+
+| System | File |
+|---|---|
+| 🐧 Linux x64 | `perch-linux-x64` |
+| 🐧 Linux arm64 | `perch-linux-arm64` |
+| 🪟 Windows x64, also Windows on ARM | `perch-windows-x64.exe` |
+
+On Linux, make it executable: `chmod +x perch`. The release also has
+`perch-macos-arm64` and `perch-macos-x64`, so one setup can install perch
+everywhere; on macOS its tools answer that desktop control is not available
+yet.
+
+### From source or Docker
+
+- 🦀 With Rust: `cargo install perch-mcp --locked` (the crate is `perch-mcp`;
+  the program is `perch`), or
+  `cargo install --git https://github.com/RedFoxxo/perch --tag v2.0.0 --locked`.
+- 🐳 Docker: `docker build -t perch .` in a clone. The image lists the tools,
+  which is what MCP directories need; to control a desktop, install perch in
+  that desktop's session.
+
+### 📥 The desktop program perch downloads
+
+perch names one version of the program it drives and downloads it from that
+project's GitHub release, the first time a tool needs it (or when you run
+`perch fetch`). Each file is checked against a SHA-256 written in perch before
+it is used.
+
+| System | Program | Download | Kept in |
+|---|---|---|---|
+| 🐧 Linux | computer-use-linux 0.7.53 | 17 MB | `~/.local/share/perch` (or `$XDG_DATA_HOME/perch`) |
+| 🪟 Windows | open-computer-use 1.3.0 | 9 MB | `%LOCALAPPDATA%\perch` |
+
+A new perch release may name a newer version; the old folder can then be
+deleted.
+
+## 🧩 Requirements
+
+- 🐧 **Linux:** x64 or arm64 with glibc (the builds computer-use-linux
+  ships), in a desktop session. Accessibility on, and an input backend, as
   computer-use-linux's
   [quick start](https://github.com/agent-sh/computer-use-linux#quick-start)
-  describes. Its binary downloads on first use if npm skipped its install
-  script.
-- **GNOME Wayland:** computer-use-linux lists and focuses windows through a
-  small Shell extension. Install it with the version perch runs, then log out
-  and back in:
+  describes.
+- 🐧 **GNOME on Wayland:** computer-use-linux lists and focuses windows
+  through a small Shell extension. Install it with the version perch runs,
+  then log out and back in:
 
   ```sh
-  npx -y @redfoxxo/perch@1 setup-window-targeting
+  perch setup-window-targeting
   ```
 
-- **Windows:** nothing else to install. Run perch in the signed-in desktop
+- 🪟 **Windows:** nothing else to install. Run perch in the signed-in desktop
   session, not over SSH or as a service.
 
 `read_status` tells what is missing on a desktop, and how to fix it.
 
-## Setup
+## ⚙️ Settings
 
-perch runs over stdio; `npx -y @redfoxxo/perch@1` starts it.
+perch needs no settings. These environment variables change what it does:
 
-**Claude Code:**
+| Variable | Default | Effect |
+|---|---|---|
+| `PERCH_HOME` | see [above](#-the-desktop-program-perch-downloads) | Folder for the downloaded desktop program |
+| `COMPUTER_USE_LINUX_BIN` | perch's download | Linux: run this computer-use-linux instead; perch then downloads nothing |
+| `COMPUTER_USE_LINUX_HYPRLAND_BACKGROUND` | `1` | Hyprland: keys and window screenshots without focusing the window. `0` turns it off |
+| `COMPUTER_USE_LINUX_AGENT_NAME` | the client's name | Linux: the name computer-use-linux shows on screen while it acts |
+
+Other `COMPUTER_USE_LINUX_*` variables pass through to computer-use-linux
+unchanged. On Windows, perch starts the runtime with
+`__COMPAT_LAYER=HighDpiAware` unless you set that variable, so window
+positions and UI Automation coordinates are both in pixels on scaled displays.
+
+## 🔌 Connect your client
+
+### Claude Code
+
+Register perch once for all your projects:
 
 ```sh
-claude mcp add perch -- npx -y @redfoxxo/perch@1
+claude mcp add --scope user perch -- perch
 ```
 
-On native Windows, start npx through `cmd /c`:
-`claude mcp add perch -- cmd /c npx -y @redfoxxo/perch@1`.
+Then add the permission rules to `~/.claude/settings.json`:
 
-**opencode** (`opencode.json`):
+```json
+{
+  "permissions": {
+    "allow": ["mcp__perch__read_*"],
+    "ask": ["mcp__perch__act_*"]
+  }
+}
+```
+
+Claude Code names MCP tools `mcp__<server>__<tool>`, so the server name must
+be `perch` for these rules to match. Check the connection with
+`claude mcp get perch`, or `/mcp` inside a session.
+
+### opencode
+
+Add the server and the permission rules to `opencode.json` (global:
+`~/.config/opencode/opencode.json`):
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "perch": { "type": "local", "command": ["npx", "-y", "@redfoxxo/perch@1"] }
-  }
+    "servers": {
+      "perch": { "type": "local", "command": ["perch"] }
+    }
+  },
+  "permissions": [
+    { "action": "perch_read_*", "resource": "*", "effect": "allow" },
+    { "action": "perch_act_*", "resource": "*", "effect": "ask" }
+  ]
 }
 ```
 
-**Other clients** (`mcpServers` JSON):
+opencode names MCP tools `<server>_<tool>`, so the server name must be `perch`
+for these rules to match (`read_windows` becomes `perch_read_windows`).
+Restart opencode after changing the file; `opencode mcp list` shows whether it
+connected.
+
+### Other MCP clients
+
+Any client that starts local (stdio) servers works. Most accept an
+`mcpServers` block like this one (Cursor, ...):
 
 ```json
 {
   "mcpServers": {
-    "perch": { "command": "npx", "args": ["-y", "@redfoxxo/perch@1"] }
+    "perch": { "command": "perch" }
   }
 }
 ```
 
-Environment variables (Linux):
+## 🧰 Tools
 
-| Variable | Default | Effect |
+### 🔐 Permission tiers
+
+Tool names start with their tier, so client approval rules can allow looking
+and ask before acting:
+
+| Tier | What it does | Suggested rule |
 |---|---|---|
-| `COMPUTER_USE_LINUX_HYPRLAND_BACKGROUND` | `1` | Hyprland: keys and window screenshots without focusing the window. `0` turns it off |
-| `COMPUTER_USE_LINUX_AGENT_NAME` | the client's name | Name computer-use-linux shows on screen while it acts |
+| `read_` | Looks: windows, elements, screenshots, status | allow |
+| `act_` | Clicks, types and moves things in a window | ask |
 
-Other `COMPUTER_USE_LINUX_*` variables pass through to computer-use-linux
-unchanged. On Windows, perch starts the runtime with
-`__COMPAT_LAYER=HighDpiAware` unless you set that variable, so window
-positions and UI Automation coordinates are both in pixels on scaled
-displays.
+`read_screenshot` of a window brings that window to the front outside Hyprland
+and Windows, so perch does not mark it read-only for the client.
 
-## Tools
+### 📚 Tool list
 
-| Tool | Does |
+Your client sends every listed tool to the model with each request: 5 tools,
+about 4,800 characters (~1,200 tokens).
+
+| Tool | What it does |
 |---|---|
 | `read_windows` | Open windows: id, app, title, focus, workspace |
 | `read_window` | A window's buttons, fields and text as compact lines: `[e34 button "Save" disabled]` |
@@ -91,65 +279,77 @@ displays.
 | `read_status` | Whether accessibility, input and the window list work, and what blocks them |
 | `act_window` | Steps in one window: click, type, key, set, action, scroll, drag, focus, wait |
 
-What perch does for the agent:
+### 📏 Rules perch follows
 
-- **e-refs.** `read_window` lists elements as `e34`; `act_window` turns them
-  into the server's element index and snapshot. A new `read_window` replaces
-  them.
-- **Screenshot pixels.** `[x, y]` in `act_window` are pixels of the window's
-  last `read_screenshot`; perch converts them, and refuses points outside
-  that image.
-- **Your screen stays yours where it can.** Clicking an element whose
-  primary action is click, press or toggle (Windows: invoke, select or
-  toggle) runs that action without focusing the window. Other elements (a
-  table cell that expands or edits) are refused with their action names, to
-  use as an `action` step. On Hyprland and Windows, keys, typing and window
-  screenshots stay in the background too; elsewhere they bring the window
-  forward. Mouse steps need an explicit `focus` step, and keys for the
-  focused window are refused if the focus moved.
-- **Reused window ids.** If a window closed and another app got its id,
+- 🏷️ **e-refs.** `read_window` lists elements as `e34`; `act_window` turns
+  them into the desktop program's element index and snapshot. A new
+  `read_window` replaces them.
+- 📐 **Screenshot pixels.** `[x, y]` in `act_window` are pixels of the
+  window's last `read_screenshot`; perch converts them, and refuses points
+  outside that image.
+- 🙈 **Background first.** Clicking an element whose primary action is click,
+  press or toggle (Windows: invoke, select or toggle) runs that action without
+  focusing the window. Other elements (a table cell that expands or edits) are
+  refused with their action names, to use as an `action` step. Mouse steps
+  need an explicit `focus` step, and keys for the focused window are refused
+  if the focus moved.
+- ♻️ **Reused window ids.** If a window closed and another app got its id,
   `act_window` refuses instead of acting in the wrong app.
-- **Typed text is never echoed** in results. Long text and field values in
+- 🤐 **Typed text is never echoed** in answers. Long text and field values in
   trees are cut at 1,000 characters.
+- 1️⃣ **One call at a time.** Calls share one desktop and one pointer, so
+  perch runs them in the order they arrive.
 
-Size, measured against computer-use-linux 0.7.53 on Thunar:
+## ⚠️ Limitations
 
-| | computer-use-linux | perch |
-|---|---|---|
-| Tool list | 19 tools, 67.8 KB | 5 tools, 4.8 KB |
-| Server instructions | 7.6 KB | none |
-| One window's tree | 31.5 KB | 1.1 KB |
-
-## Limitations
-
-- **Apps without accessibility** (old toolkits, Wine, games, canvases)
-  show no tree; use `read_screenshot` and `[x, y]` clicks there.
+- **macOS** is not supported yet.
+- **Apps without accessibility** (old toolkits, Wine, games, canvases) show no
+  tree; use `read_screenshot` and `[x, y]` clicks there.
 - **Drags** on Linux take pixels of a whole-screen screenshot; on Windows,
   pixels of the window's screenshot, like clicks.
-- **Windows, background input:** keys and typing are posted to the window
-  as messages. Classic Win32 fields take them; some newer apps (Chromium,
+- **Linux without glibc** (Alpine and other musl systems): perch itself runs,
+  but the computer-use-linux build it downloads does not. Point
+  `COMPUTER_USE_LINUX_BIN` at a build for your system.
+- **Windows, background input:** keys and typing are posted to the window as
+  messages. Classic Win32 fields take them; some newer apps (Chromium,
   Electron, WinUI) ignore them, so the step says to check the result.
   `focused: true` after a `focus` step sends real keystrokes instead.
-- **Windows, classic controls** come forward when UI Automation acts on
-  them: in CI, a WinForms button and check box (click, `action`) and
-  Notepad's text field (`set`) all brought their window to the front. The
-  step then says "the app came to the front".
+- **Windows, classic controls** come forward when UI Automation acts on them:
+  in CI, a WinForms button and check box (click, `action`) and Notepad's text
+  field (`set`) all brought their window to the front. The step then says
+  "the app came to the front".
 - **Windows, trees** show no disabled or checked state: the runtime doesn't
   report them.
 - **Windows, refused apps:** open-computer-use won't touch terminals,
   PowerShell, password managers or Windows Security. Apps running as
-  administrator can be read but not clicked or typed into unless perch runs
-  as administrator too.
-- **Windows, speed:** the runtime runs every operation in a new process, so
-  a crashing capture can't take perch down. On GitHub's Windows runner,
-  reads took 0.1 s and `act_window` calls 0.5–1.2 s.
-- **Install size:** npm installs both runtimes (about 40 MB) on every
-  platform, since open-computer-use's package doesn't declare its platforms.
+  administrator can be read but not clicked or typed into unless perch runs as
+  administrator too.
+- **Windows, speed:** the runtime runs every operation in a new process, so a
+  crashing capture can't take perch down. On GitHub's Windows runner, reads
+  took 0.1 s and `act_window` calls 0.5–1.2 s.
 
-## Development
+## ⬆️ Upgrading from 1.x
 
-See [DEVELOPMENT.md](DEVELOPMENT.md).
+perch 1.x ran through `npx` from the npm package `@redfoxxo/perch`, which gets
+no new versions.
 
-## License
+1. Install perch as [above](#-install).
+2. In your client's config, change
+   `"command": "npx", "args": ["-y", "@redfoxxo/perch@1"]` to
+   `"command": "perch"` (opencode: `"command": ["perch"]`).
+3. On GNOME, the setup command is now `perch setup-window-targeting`. The
+   extension you installed with 1.x keeps working.
+4. Tool names, arguments, answers and permission rules stay the same. Two
+   behaviour changes: unknown argument names are refused instead of ignored,
+   and calls run one at a time.
 
-MIT
+## 🛠️ Development
+
+Building from source, running the tests and releasing are described in
+[DEVELOPMENT.md](DEVELOPMENT.md).
+
+## 📄 License
+
+[MIT](LICENSE). computer-use-linux and open-computer-use are MIT-licensed
+projects of their own authors; perch downloads them from their releases and
+does not include them.

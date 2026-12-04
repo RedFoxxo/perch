@@ -1,7 +1,41 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org/). The version lives in
-`package.json` and `src/version.ts` (a test keeps them equal).
+`Cargo.toml` and is reported by `perch --version` and to MCP clients in the
+server handshake.
+
+## Unreleased
+
+perch 2.0 is one small program written in Rust, with the same five tools and
+the same answers: the 234 tool calls recorded from 1.1.0 replay with the same
+answer and the same requests to the desktop program.
+
+- **No Node.js any more.** Install perch with the install script, the Claude
+  Desktop bundle, a release file or `cargo install perch-mcp`; your client
+  runs `perch` instead of `npx -y @redfoxxo/perch@1`. `@redfoxxo/perch` on npm
+  stays at 1.x.
+- **Much less memory.** perch takes about 4 MB instead of about 140 MB for two
+  Node.js processes (plus `npm exec`). On Linux it starts computer-use-linux
+  directly, without that program's Node.js wrapper.
+- **perch downloads the desktop program itself**, the first time a tool needs
+  it or when you run `perch fetch` (the install scripts do): computer-use-linux
+  0.7.53 on Linux, open-computer-use 1.3.0 on Windows, the versions 1.1.0
+  used. Each file is checked against a SHA-256 written in perch. They are kept
+  in `~/.local/share/perch` (Windows: `%LOCALAPPDATA%\perch`), or in
+  `PERCH_HOME`. On Linux, `COMPUTER_USE_LINUX_BIN` runs your own copy instead.
+- **GNOME setup is `perch setup-window-targeting`** instead of
+  `npx -y @redfoxxo/perch@1 setup-window-targeting`; `read_status` says so.
+- **Unknown argument names are refused** instead of ignored, so a misspelled
+  one is reported instead of silently dropped. Arguments that do not fit are
+  reported in perch's own words, with the argument's path
+  (`steps.0.count: must be at most 3`).
+- **Tool calls run one at a time**, in the order they arrive: they share one
+  desktop and one pointer.
+- Windows: a screenshot that cannot be saved because the file exists says
+  "the file already exists" instead of Node's `EEXIST` text.
+- macOS builds are released too, so one setup can install perch on every
+  system; there its tools answer that desktop control is not available yet,
+  as before.
 
 ## 1.1.0 — 2026-11-19
 

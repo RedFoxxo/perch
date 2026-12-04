@@ -2,14 +2,14 @@
 // a small WinForms test app with the C# compiler built into Windows, drives it and Notepad (on a new
 // file of its own) through perch's five tools, prints every answer and its time, and exits 1 if any
 // check fails. It refuses to start while another Notepad window is open, since it types into
-// Notepad and closes the Notepad process it used. Run `npm run build` first.
+// Notepad and closes the Notepad process it used. Run `cargo build --release` first. It needs
+// Node.js and nothing from npm.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 // A window with a click counter, a check box and a big button filling the rest. `fg <file>` writes
 // the foreground window's handle to the file, `pid <window> <file>` the window's process id (a GUI
@@ -64,14 +64,39 @@ const foreground = () => helper('fg')
 const docName = `${basename(dir)}.txt`
 writeFileSync(join(dir, docName), '')
 
-const server = join(import.meta.dirname, '..', 'build', 'index.js')
-const client = new Client({ name: 'perch-e2e', version: '0' })
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [server], stderr: 'inherit' }))
+// perch over stdio, as an MCP client starts it: one JSON-RPC message per line.
+const server = spawn(join(import.meta.dirname, '..', 'target', 'release', 'perch.exe'), [], { stdio: ['pipe', 'pipe', 'inherit'] })
+const waiting = new Map()
+createInterface({ input: server.stdout }).on('line', (line) => {
+  const message = JSON.parse(line)
+  waiting.get(message.id)?.(message)
+  waiting.delete(message.id)
+})
+server.on('exit', (code) => {
+  for (const answer of waiting.values()) answer({ error: { message: `perch exited with ${code}` } })
+})
+let lastId = 0
+function request(method, params) {
+  const id = ++lastId
+  const { promise, resolve, reject } = Promise.withResolvers()
+  // The first call downloads open-computer-use, so the wait is generous.
+  const timer = setTimeout(() => reject(new Error(`${method} got no answer in 180 s`)), 180_000)
+  waiting.set(id, (message) => {
+    clearTimeout(timer)
+    if (message.error) reject(new Error(message.error.message))
+    else resolve(message.result)
+  })
+  server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+  return promise
+}
+await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'perch-e2e', version: '0' } })
+server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
+const close = () => server.stdin.end()
 
 let failures = 0
 async function tool(name, args = {}) {
   const started = performance.now()
-  const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 180_000 })
+  const r = await request('tools/call', { name, arguments: args })
   const text = r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n')
   const images = r.content.filter((c) => c.type === 'image').length
   console.log(`\n=== ${name} ${JSON.stringify(args)} (${Math.round(performance.now() - started)} ms, ${text.length} chars${images ? `, ${images} image` : ''})${r.isError ? ' ERROR' : ''}\n${text}`)
@@ -97,7 +122,7 @@ const ref = (tree, pattern) => new RegExp(`\\[(e\\d+) ${pattern}`).exec(tree)?.[
 // types into that window and closes its process at the end: never start next to the user's Notepad.
 if (/^\d+ notepad /im.test((await tool('read_windows')).text)) {
   console.log('FAIL: close every Notepad window first (save your work): this check types into Notepad and closes it.')
-  await client.close()
+  close()
   process.exit(1)
 }
 
@@ -181,7 +206,7 @@ try {
   // Only the Notepad process this check started (its file has unsaved test text), and the test app.
   if (notepadPid) spawnSync('taskkill', ['/PID', notepadPid, '/F'], { stdio: 'ignore' })
   spawnSync('taskkill', ['/IM', 'perchtest.exe', '/F'], { stdio: 'ignore' })
-  await client.close()
+  close()
 }
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.RedFoxxo/perch",
+  "title": "perch (desktop control)",
+  "description": "Token-lean MCP server for desktop control: five compact tools for Linux and Windows apps.",
+  "repository": {
+    "url": "https://github.com/RedFoxxo/perch",
+    "source": "github"
+  },
+  "version": "0.0.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/RedFoxxo/perch/releases/download/v0.0.0/perch.mcpb",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "PERCH_HOME",
+          "description": "Where perch keeps the desktop program it downloads (default ~/.local/share/perch, on Windows %LOCALAPPDATA%\\perch)"
+        }
+      ]
+    }
+  ]
+}

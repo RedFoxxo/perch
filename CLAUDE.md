@@ -1,58 +1,126 @@
 # CLAUDE.md
 
-**perch** is a small MCP server for desktop control, written for Mamami. Goal:
-five compact tools over a desktop server that does the real work, costing the
-agent's context as little as possible. It drives the user's real desktop, so
-every step that could show a window or reach another app is refused unless the
-agent asked for it.
+Guidance for working in this repository.
 
-## Architecture
+## What this is
 
-- `src/index.ts`: picks the backend by platform (Linux, Windows, else
-  unsupported), serves stdio, exits when stdin ends. `perch
-  setup-window-targeting` runs computer-use-linux's own setup command.
-- `src/backend.ts`: the `Backend` interface. Tools call it with
-  computer-use-linux's tool names and argument shapes. `linuxBackend` starts
-  computer-use-linux as an MCP client on the first call and restarts it after
-  it exits.
-- `src/windows.ts`: the Windows backend. Answers the same tool names in
-  computer-use-linux's shapes over open-computer-use's `op` command, one
-  process per operation. Every request sets every gate itself
-  (`gates()`), so the user's environment can't widen one.
-- `src/upstream.ts`: zod shapes of computer-use-linux's answers, only the
-  fields perch reads; everything else is ignored.
-- `src/tools/{read,act}.ts`: the tools. The name prefix is the approval
-  contract (`read_` looks, `act_` changes); `server.ts` marks `read_` tools
-  read-only unless they set `raises`.
-- `src/tools/types.ts`: the session perch keeps between calls: the last
-  tree snapshot (e-refs), screenshot sizes and scales, known windows.
-- `src/format/tree.ts`: a tree as indented lines `[e34 button "Save"]`;
-  off-screen elements and unnamed containers left out.
-- `src/png.ts`: decodes and shrinks the PNGs open-computer-use returns, so
-  Windows screenshots fit `max_edge` like Linux ones.
-- `src/server.ts`: registers the tools and serves its own `tools/list`
-  without the SDK's `$schema` lines and `execution` fields.
+**perch** is a small MCP server for desktop control. Goal: five compact tools
+over a desktop program that does the real work, costing the agent's context as
+little as possible. It drives the user's real desktop, so every step that
+could show a window or reach another app is refused unless the agent asked for
+it.
 
-## Conventions
+perch is generic: it must not mention or depend on any other plugin, tool or
+company workflow.
 
-- Tool names, parameters and env vars are a contract with mamami-ai
-  (approval rules, skills): never rename or remove one in a 1.x release.
-- Tokens matter: every byte of a tool description or schema is in every
-  session. Say a thing once, in the tool description, not per field.
-  `tests/server.test.ts` caps the tool list size.
-- Results are short text: one line per window, element or step; failures
-  carry the server's whole reason. Typed text is never echoed.
-- Refusals happen before anything is sent, and say how to recover. A step
+Status: version 2.0.0, the Rust rewrite of the TypeScript 1.1.0 with the same
+tools and answers. Released as one executable (GitHub Release binaries,
+install scripts, Claude Desktop bundle, crates.io `perch-mcp`); clients run
+`perch`. The desktop programs are not part of perch: it downloads one checked
+version on first use.
+
+## Rules every change keeps
+
+- **Tool names, parameters and env vars are a contract** with clients'
+  approval rules: never rename or remove one in a 2.x release. The name
+  prefix is the approval contract (`read_` looks, `act_` changes);
+  `tools::list` marks `read_` tools read-only unless they set `raises`.
+- **Tokens matter.** Every byte of a tool description or schema is in every
+  session. Say a thing once, in the tool description, not per field. A test
+  in `src/tools/mod.rs` caps the tool list at 5,000 characters, and
+  `tests/golden/tools.json` pins it.
+- **Answers are short text:** one line per window, element or step; failures
+  carry the desktop program's whole reason. Typed text is never echoed.
+- **Refusals happen before anything is sent,** and say how to recover. A step
   that failed midway reports what already ran.
-- Lookup tables keyed by names from apps or users use `Object.hasOwn`.
-- Bug fixes start with a failing test. Tests use fake backends
-  (`tests/helpers.ts`, `fakeRuntime` in `tests/windows.test.ts`); nothing
-  touches the real desktop.
+- **Downloads are pinned and checked.** `src/fetch.rs` names one version of
+  each desktop program and the SHA-256 of every file; nothing is run that
+  does not match.
 
 ## Stack
 
-TypeScript (strict, ESM), Node `>=22.12`, `@modelcontextprotocol/sdk`, `zod`,
-`vitest`. Versions pinned exactly. The desktop servers
-(`@agent-sh/computer-use-linux`, `@opensymph/open-computer-use`) are optional
-dependencies, so an install on a platform one of them doesn't support still
-succeeds.
+Rust (edition 2024, stable, 1.85 or newer): `tokio` (current-thread runtime),
+`serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
+`ring` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
+package), `tar`, `base64`. No MCP SDK: `src/mcp.rs` serves the protocol by
+hand and `src/linux.rs` is a minimal client for computer-use-linux. Add a
+crate only for a concrete need these cannot meet.
+
+The version lives only in `Cargo.toml`. Commands, the Windows desktop check,
+moving to a new desktop program and releasing: `DEVELOPMENT.md`.
+
+## Architecture
+
+```
+src/
+  main.rs       `perch` (stdio server; picks the backend by system), `perch fetch`, `perch setup-window-targeting`, --version, --help
+  mcp.rs        MCP over stdio by hand: initialize, ping, tools/list, tools/call. One tool call at a time
+                (they share a desktop and a session); exits when stdin closes
+  backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.
+                parse_result turns an MCP answer into ok/data/message/images; Unsupported for other systems
+  linux.rs      the Linux backend: starts computer-use-linux as an MCP server on the first call (program()
+                builds the command and its environment), matches answers by id, starts it again after it exits
+  windows.rs    the Windows backend: answers the same tool names in computer-use-linux's shapes over
+                open-computer-use's `op` command, one process per operation. Every request sets every gate
+                itself (`request()`), so the user's environment can't widen one. Compiled and tested everywhere
+  fetch.rs      the pinned versions and SHA-256 of both desktop programs; downloads into PERCH_HOME
+                (data folder) on first use, written next to the target and renamed over it
+  upstream.rs   serde shapes of computer-use-linux's answers, only the fields perch reads
+  tree.rs       a tree as indented lines `[e34 button "Save"]`; off-screen elements and unnamed containers left out
+  png.rs        decodes and shrinks the PNGs open-computer-use returns, so Windows screenshots fit `max_edge`
+  js.rs         JavaScript's number text, Math.round, UTF-16 lengths and JSON.stringify, where Rust differs
+  tools/
+    mod.rs      Ctx, Session (the last tree snapshot, screenshot sizes and scales, known windows), the five
+                tools with their schemas, tools/list, call
+    args.rs     reads arguments as the schemas describe them; first problem with its path; unknown names refused
+    read.rs     read_windows, read_window, read_screenshot, read_status
+    act.rs      act_window: step parsing, the refusals, one line per step, what comes back after
+  replay.rs     (test) replays tests/golden/transcripts.json against the tools, with both backends faked
+tests/golden/   tools.json (the released tools/list), scenarios.json and transcripts.json (recorded calls with
+                their answers), the fixture files
+scripts/e2e-windows.mjs   drives a test app and Notepad through the built perch on a real Windows desktop (CI)
+```
+
+## Answers match the TypeScript build
+
+Answers are text the model reads, and the port kept them. `src/js.rs` does
+what JavaScript did where Rust differs: number to text (`236`, not `236.0`),
+`Math.round` for screenshot points, lengths and cuts in UTF-16 units,
+`JSON.stringify` for quoted names. Use it for every number or cut that reaches
+an answer or a request. Window ids are numbers (compositor addresses up to
+2^53): `tools::key` makes the map key, `js::number` the JSON.
+
+## Backend rules
+
+- A `Backend::call` that returns `Err` means the desktop program could not be
+  reached or answered nonsense: the step may or may not have run, and
+  `act_window` says so ("unknown"). A refusal or failure the program reported
+  is `Ok` with `ok: false`.
+- Linux: `COMPUTER_USE_LINUX_HYPRLAND_BACKGROUND=1` and the client's name as
+  `COMPUTER_USE_LINUX_AGENT_NAME` are set unless the user set them.
+  `COMPUTER_USE_LINUX_BIN` replaces perch's download.
+- Windows: background requests keep the runtime's own refusals (no real
+  pointer, no focus, no UI Automation text fallback); only steps after a
+  `focus` step open the foreground gate. Pointer steps re-read the window's
+  bounds and refuse when it changed size since its screenshot.
+- Window ids come back for new windows once a window closes: `act_window`
+  lists windows first and refuses an id whose app or process changed.
+
+## Tests
+
+`cargo test` runs everything without a desktop or network. `src/replay.rs`
+replays `tests/golden/transcripts.json`: 234 tool calls the TypeScript perch
+answered, recorded through a real MCP client with a fake computer-use-linux
+(answers per tool) and a fake open-computer-use (`op` over Notepad's records
+in `notepad.json`). Each answer and each request to the desktop program must
+match. `DEVIATIONS` there lists the wording that changed on purpose, and
+refused arguments are compared by their start only: perch words those itself.
+A change that alters an answer edits the step's recorded answer by hand, in
+the same commit (the TypeScript recorder is gone).
+
+Unit tests sit next to the code and use no real desktop. Bug fixes start with
+a failing test. Tests check what a user or the agent would notice: what an
+answer contains, what is refused, what is sent.
+
+The real desktop is covered by `scripts/e2e-windows.mjs` on CI's Windows
+runner. There is no Linux end-to-end check: it would drive your real windows.

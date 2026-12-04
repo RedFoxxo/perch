@@ -1,0 +1,50 @@
+{
+  "manifest_version": "0.3",
+  "name": "perch",
+  "display_name": "perch (desktop control)",
+  "version": "0.0.0",
+  "description": "Token-lean MCP server for desktop control: five compact tools to see and use the apps on a Windows or Linux desktop.",
+  "long_description": "perch lets AI assistants see and use the apps on your desktop: the open windows, a window's buttons, fields and text as compact lines, screenshots on demand, and steps such as click, type, set, scroll and drag. It keeps your screen yours where it can: element clicks, keys and typing run in the background on Windows and Hyprland, and every step that would show a window needs an explicit focus step. perch drives [open-computer-use](https://github.com/opensymph/open-computer-use) on Windows and [computer-use-linux](https://github.com/agent-sh/computer-use-linux) on Linux, and downloads one checked version of it on first use. macOS is not supported yet.",
+  "author": {
+    "name": "RedFoxxo",
+    "url": "https://github.com/RedFoxxo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RedFoxxo/perch.git"
+  },
+  "homepage": "https://github.com/RedFoxxo/perch",
+  "documentation": "https://github.com/RedFoxxo/perch#readme",
+  "support": "https://github.com/RedFoxxo/perch/issues",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/perch.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/perch.exe",
+      "args": [],
+      "platform_overrides": {
+        "linux": {
+          "command": "/bin/sh",
+          "args": [
+            "${__dirname}/server/launch.sh"
+          ]
+        }
+      }
+    }
+  },
+  "tools": [],
+  "keywords": [
+    "desktop",
+    "computer-use",
+    "accessibility",
+    "automation",
+    "mcp"
+  ],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "linux"
+    ]
+  }
+}
