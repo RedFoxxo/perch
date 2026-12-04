@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## Unreleased
+## 2.0.0 — 2026-12-04
 
 perch 2.0 is one small program written in Rust, with the same five tools and
 the same answers: the 234 tool calls recorded from 1.1.0 replay with the same
