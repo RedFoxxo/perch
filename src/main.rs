@@ -1,6 +1,7 @@
 //! perch: a token-lean MCP server for desktop control.
 
 mod backend;
+mod doctor;
 mod fetch;
 mod js;
 mod linux;
@@ -27,6 +28,10 @@ Usage:
   perch                          serve MCP on stdio
   perch fetch                    download the desktop program now, instead of on the first tool call
   perch setup-window-targeting   GNOME: install the Shell extension that lists and focuses windows
+  perch doctor [--json]          Linux: list what the desktop still needs, and how each item gets fixed
+  perch fix <id>                 fix one problem doctor listed; may ask for your password
+  perch fix --all [--optional]   fix every problem perch can; --optional adds the optional ones (OCR)
+  perch fix --undo               turn accessibility and the GNOME extension back off, remove /dev/uinput access
 
 perch drives computer-use-linux (Linux) or open-computer-use (Windows). It downloads one
 checked version of it on first use, into PERCH_HOME (default: ~/.local/share/perch,
@@ -41,10 +46,19 @@ https://github.com/RedFoxxo/perch";
 // One thread: perch waits on stdio and on the desktop program.
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    match std::env::args().nth(1).as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
         None => serve().await,
         Some("fetch") => fetch().await,
-        Some("setup-window-targeting") => setup("setup-window-targeting").await,
+        Some("setup-window-targeting") => {
+            if setup("setup-window-targeting").await {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Some("doctor") => doctor::doctor(&args[1..]).await,
+        Some("fix") => doctor::fix(&args[1..]).await,
         Some("--version" | "-V") => {
             println!("perch {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -55,7 +69,7 @@ async fn main() -> ExitCode {
         }
         Some(other) => {
             eprintln!(
-                "perch: unknown command \"{other}\". Usage: perch (MCP server on stdio) | perch fetch | perch setup-window-targeting | perch --help"
+                "perch: unknown command \"{other}\". Usage: perch (MCP server on stdio) | perch fetch | perch setup-window-targeting | perch doctor | perch fix <id> | perch --help"
             );
             ExitCode::FAILURE
         }
@@ -115,11 +129,11 @@ async fn fetch() -> ExitCode {
 }
 
 /// Desktop setup that needs computer-use-linux's own command line, run with the version
-/// perch uses, so setup never pins a second copy.
-async fn setup(command: &str) -> ExitCode {
+/// perch uses, so setup never pins a second copy. Says what happened; true when it worked.
+async fn setup(command: &str) -> bool {
     if !cfg!(target_os = "linux") {
         eprintln!("perch: {command} is for Linux desktops.");
-        return ExitCode::FAILURE;
+        return false;
     }
     install_tls();
     let output = match linux::program().await {
@@ -135,7 +149,7 @@ async fn setup(command: &str) -> ExitCode {
         Ok(output) => output,
         Err(why) => {
             eprintln!("perch: {why}");
-            return ExitCode::FAILURE;
+            return false;
         }
     };
     // computer-use-linux prints a JSON report and exits 0 even when the setup failed; its
@@ -151,19 +165,11 @@ async fn setup(command: &str) -> ExitCode {
     match read {
         Some((message, enabled)) => {
             println!("{message}");
-            if enabled {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
+            enabled
         }
         None => {
             print!("{stdout}");
-            if output.status.success() {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
+            output.status.success()
         }
     }
 }

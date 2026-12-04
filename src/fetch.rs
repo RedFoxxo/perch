@@ -145,6 +145,15 @@ pub struct LinuxPrograms {
     pub indicator: PathBuf,
 }
 
+/// Whether computer-use-linux is here already, so asking it something downloads nothing.
+pub fn has_computer_use_linux() -> bool {
+    data_dir().is_ok_and(|dir| {
+        dir.join(format!("computer-use-linux-{COMPUTER_USE_LINUX}"))
+            .join("computer-use-linux")
+            .exists()
+    })
+}
+
 /// computer-use-linux, downloaded on first use.
 pub async fn computer_use_linux() -> Result<LinuxPrograms, String> {
     if !cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) {

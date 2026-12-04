@@ -53,7 +53,11 @@ moving to a new desktop program and releasing: `DEVELOPMENT.md`.
 
 ```
 src/
-  main.rs       `perch` (stdio server; picks the backend by system), `perch fetch`, `perch setup-window-targeting`, --version, --help
+  main.rs       `perch` (stdio server; picks the backend by system), `perch fetch`, `perch setup-window-targeting`,
+                `perch doctor`, `perch fix`, --version, --help
+  doctor.rs     `perch doctor` and `perch fix` (Linux): the probe, the list of needs, how each fix gets root
+                (sudo, pkexec, or the host's dialog through Hyprland), and the JSON installers read. With
+                nothing missing it asks the desktop program what `read_status` asks (`tools::read::doctor`)
   mcp.rs        MCP over stdio by hand: initialize, ping, tools/list, tools/call. One tool call at a time
                 (they share a desktop and a session); exits when stdin closes
   backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.

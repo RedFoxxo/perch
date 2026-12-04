@@ -3,6 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{Ctx, Screenshot, Session, Snapshot, ToolResult, failure, key, text};
+use crate::backend::Backend;
 use crate::js;
 use crate::tree::format_tree;
 use crate::upstream::{self, AppState, Doctor, ScreenshotMeta, TreeNode, Window, WindowList};
@@ -180,20 +181,32 @@ pub async fn screenshot(
     })
 }
 
-pub async fn status(ctx: &Ctx) -> Result<ToolResult, String> {
-    let res = ctx.backend.call("doctor", json!({})).await?;
+/// What `read_status` advises when the desktop program gives no advice of its own.
+pub const SETUP_HINT: &str = "https://github.com/agent-sh/computer-use-linux#quick-start (GNOME: perch setup-window-targeting).";
+
+/// What the desktop program says works here, or (inside) why it could not check.
+/// `read_status` and `perch doctor` both ask this.
+pub async fn doctor(backend: &dyn Backend) -> Result<Result<Doctor, String>, String> {
+    let res = backend.call("doctor", json!({})).await?;
     if !res.ok {
-        return Ok(failure(if res.message.is_empty() {
-            "Could not check the desktop."
+        return Ok(Err(if res.message.is_empty() {
+            "Could not check the desktop.".into()
         } else {
-            &res.message
+            res.message
         }));
     }
+    upstream::parse(&res.data, "doctor").map(Ok)
+}
+
+pub async fn status(ctx: &Ctx) -> Result<ToolResult, String> {
     let Doctor {
         readiness: r,
         notes,
         setup_hint,
-    } = upstream::parse(&res.data, "doctor")?;
+    } = match doctor(ctx.backend.as_ref()).await? {
+        Ok(doctor) => doctor,
+        Err(why) => return Ok(failure(why)),
+    };
     let mark = |ok: bool| if ok { '✔' } else { '✘' };
     let mut lines = vec![
         format!(
@@ -208,9 +221,7 @@ pub async fn status(ctx: &Ctx) -> Result<ToolResult, String> {
     if !r.blockers.is_empty() {
         lines.push(format!(
             "Setup: {}",
-            setup_hint.as_deref().unwrap_or(
-                "https://github.com/agent-sh/computer-use-linux#quick-start (GNOME: perch setup-window-targeting)."
-            )
+            setup_hint.as_deref().unwrap_or(SETUP_HINT)
         ));
     }
     Ok(text(lines.join("\n"), Vec::new()))

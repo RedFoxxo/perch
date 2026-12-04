@@ -174,6 +174,49 @@ deleted.
 
 `read_status` tells what is missing on a desktop, and how to fix it.
 
+### 🩺 Checking and fixing a Linux desktop
+
+```sh
+perch doctor               # what is missing, and how each item gets fixed
+perch doctor --json        # the same as one JSON object, for installers
+perch fix <id>             # fix one problem doctor listed
+perch fix --all            # fix everything perch can; add --optional for OCR
+perch fix --undo           # accessibility and the GNOME extension back off, no /dev/uinput access
+```
+
+`perch doctor` prints one line per problem (`✘ problem: how to fix`, or
+`✔ the desktop setup is ready`) and exits 1 while something that is not
+optional is missing. Run it in a terminal on the desktop: over SSH it checks
+nothing and says so. On Windows and macOS it reports no problems.
+
+| Id | Problem | `perch fix` |
+|---|---|---|
+| `accessibility` | Accessibility is off | Turns it on; restart the apps afterwards |
+| `gsettings` | gsettings is missing | By hand |
+| `gnome-extension` | GNOME on Wayland: the window extension is not set up | Runs `perch setup-window-targeting`; log out and back in afterwards |
+| `gnome-extension-login` | The extension waits for your next login | By hand: log out and back in |
+| `packages` | `xdotool` (X11), `wtype`, `hyprctl` or `grim` (Hyprland, Sway and other wlroots desktops) not found | Installs them with pacman, apt or dnf |
+| `grim-version` | Hyprland: grim is older than 1.5 | By hand |
+| `uinput` | wlroots desktops: no access to `/dev/uinput` (the mouse) | Adds a udev rule and loads the module |
+| `tesseract` | Optional: no OCR for apps that show no buttons | Installs it |
+| `blocked` | The desktop program reports another blocker (what `read_status` shows) | By hand |
+| `desktop-program` | The desktop program could not check the desktop | By hand |
+
+Installing packages and `/dev/uinput` need administrator rights. perch never
+reads a password: it runs sudo when sudo needs none or you are in a terminal,
+and otherwise pkexec, which shows the system's password dialog. In a
+container on Hyprland the `/dev/uinput` step runs on the host, through that
+dialog. Where none of these is possible, doctor prints the command to run by
+hand instead.
+
+`perch doctor --json` prints
+`{ "problems": [{ "id", "problem", "optional", "pending", "fix" }] }`, where
+`fix` is `{ "run": ["perch", "fix", "<id>"], "say": "what it does" }` (with
+`"needs": "password"` when it takes administrator rights) or
+`{ "manual": "what to do by hand" }`. `pending` problems are fixed and wait
+for a new login. Without a desktop session it adds `"skipped"` with the
+reason. It exits 0 whenever the check ran.
+
 ## ⚙️ Settings
 
 perch needs no settings. These environment variables change what it does:

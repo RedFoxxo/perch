@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## 2.1.0 — 2026-12-04
+
+- **`perch doctor` and `perch fix`** check and repair a Linux desktop's setup:
+  accessibility, the programs an input backend needs, `/dev/uinput` access,
+  GNOME's window extension and optional OCR. `perch doctor --json` gives
+  installers the same list; `perch fix <id>` repairs one item, `--all` every
+  one perch can, `--undo` takes the setup back. Administrator rights come from
+  sudo or the system's password dialog; perch never reads a password.
+
 ## 2.0.1 — 2026-12-04
 
 - `read_windows` says in its description that it comes first and what the
