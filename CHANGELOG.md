@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## 2.0.1 — 2026-12-04
+
+- `read_windows` says in its description that it comes first and what the
+  other tools take from it. The tool list grows by about 120 characters.
+
 ## 2.0.0 — 2026-12-04
 
 perch 2.0 is one small program written in Rust, with the same five tools and

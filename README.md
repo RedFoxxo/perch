@@ -22,13 +22,13 @@ Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## ✨ Why perch
 
-- 🤏 **Small in the context.** Five tools in 4.8 KB (~1,200 tokens) on every
+- 🤏 **Small in the context.** Five tools in 4.9 KB (~1,200 tokens) on every
   request, and no server instructions. Measured against computer-use-linux
   0.7.53 on the file manager Thunar:
 
   | | computer-use-linux | perch |
   |---|---|---|
-  | Tool list | 19 tools, 67.8 KB | 5 tools, 4.8 KB |
+  | Tool list | 19 tools, 67.8 KB | 5 tools, 4.9 KB |
   | Server instructions | 7.6 KB | none |
   | One window's tree | 31.5 KB | 1.1 KB |
 
@@ -269,7 +269,7 @@ and Windows, so perch does not mark it read-only for the client.
 ### 📚 Tool list
 
 Your client sends every listed tool to the model with each request: 5 tools,
-about 4,800 characters (~1,200 tokens).
+about 4,900 characters (~1,200 tokens).
 
 | Tool | What it does |
 |---|---|

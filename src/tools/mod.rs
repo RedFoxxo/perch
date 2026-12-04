@@ -120,7 +120,9 @@ fn window_id() -> Value {
 pub const TOOLS: [Tool; 5] = [
     Tool {
         name: "read_windows",
-        description: "Open windows, one per line: id, app, title, focused, workspace.",
+        description: "List the open windows, one per line: id, app, title, focused, workspace. \
+            Call it first: read_window, read_screenshot and act_window take the id. \
+            For what a window shows, use read_window.",
         raises: false,
         schema: no_arguments,
     },
