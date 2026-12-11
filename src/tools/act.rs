@@ -667,9 +667,9 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
         match run.step(step).await {
             Ok(Some(res)) if !res.ok => {
                 let reason = if res.message.is_empty() {
-                    "no reason given"
+                    "no reason given".to_string()
                 } else {
-                    &res.message
+                    perch_terms(&res.message)
                 };
                 lines.push(format!("{n} failed {label}: {reason}"));
                 stopped = true;
@@ -736,4 +736,70 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
         content,
         is_error: stopped || after.is_error,
     })
+}
+
+/// The desktop program's reason in the words of perch's tools: an agent knows e-refs and
+/// read_window, not the program's `element_index` and `get_app_state`. The reason itself stays whole.
+fn perch_terms(message: &str) -> String {
+    let mut out = message
+        // The window was just read and still its elements belong to another process: a
+        // Flatpak app's accessibility goes through xdg-dbus-proxy. Reading again gives the
+        // same answer, so the way out is input that needs no element.
+        .replace(
+            "Call get_app_state for the target app and use an index from that result.",
+            "If read_window was just called for this window, its elements belong to another process (often a Flatpak app): they can be read, not acted on. Use keys and typing, or a focus step and clicks at screenshot points.",
+        )
+        .replace(
+            "Call get_app_state for the target window and use an index from that result.",
+            "Read the window again (read_window) and use an e-ref from that.",
+        )
+        .replace("re-observe the element", "read the window again")
+        .replace("get_app_state", "read_window");
+    // `element_index 14` is perch's e14, `window_id 42` its window 42.
+    for (theirs, ours) in [("element_index ", "e"), ("window_id ", "window ")] {
+        let mut done = String::with_capacity(out.len());
+        let mut rest = out.as_str();
+        while let Some(at) = rest.find(theirs) {
+            let after = &rest[at + theirs.len()..];
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            done.push_str(&rest[..at]);
+            done.push_str(if digits > 0 { ours } else { theirs });
+            rest = after;
+        }
+        done.push_str(rest);
+        out = done;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::perch_terms;
+
+    #[test]
+    fn the_desktop_programs_reason_is_told_in_perchs_words() {
+        assert_eq!(
+            perch_terms(
+                "element_index 14 comes from the latest get_app_state snapshot of pid 235469, not the target pid 235473. Call get_app_state for the target app and use an index from that result."
+            ),
+            "e14 comes from the latest read_window snapshot of pid 235469, not the target pid 235473. If read_window was just called for this window, its elements belong to another process (often a Flatpak app): they can be read, not acted on. Use keys and typing, or a focus step and clicks at screenshot points."
+        );
+        // Another window was read since: reading this one again helps.
+        assert_eq!(
+            perch_terms(
+                "element_index 2 comes from the latest get_app_state snapshot of window_id 7, not the target window_id 9. Call get_app_state for the target window and use an index from that result."
+            ),
+            "e2 comes from the latest read_window snapshot of window 7, not the target window 9. Read the window again (read_window) and use an e-ref from that."
+        );
+        assert_eq!(
+            perch_terms("The contents may be unchanged; re-observe the element before retrying."),
+            "The contents may be unchanged; read the window again before retrying."
+        );
+        // Words that only look alike stay.
+        assert_eq!(perch_terms("boom"), "boom");
+        assert_eq!(
+            perch_terms("element_index is missing"),
+            "element_index is missing"
+        );
+    }
 }
