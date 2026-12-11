@@ -127,6 +127,87 @@ pub fn parse_result(result: &Value) -> BackendResult {
     }
 }
 
+/// A step that worked, with what it answers.
+pub fn done(data: Value, note: Option<String>) -> BackendResult {
+    BackendResult {
+        ok: true,
+        data,
+        message: String::new(),
+        images: Vec::new(),
+        note,
+    }
+}
+
+/// A step the desktop program, or the backend, refused.
+pub fn failed(message: impl Into<String>) -> BackendResult {
+    BackendResult {
+        ok: false,
+        data: Value::Null,
+        message: message.into(),
+        images: Vec::new(),
+        note: None,
+    }
+}
+
+/// The file a screenshot is to be saved in, if any, refused before anything is captured
+/// unless it is an absolute path ending in .png.
+pub fn screenshot_file(args: &Value) -> Result<Option<&str>, BackendResult> {
+    let Some(file) = args["screenshot_file_path"].as_str() else {
+        return Ok(None);
+    };
+    let path = std::path::Path::new(file);
+    let png = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if !path.is_absolute() || !png {
+        return Err(failed(format!(
+            "file must be a new absolute path ending in .png, not {file}."
+        )));
+    }
+    Ok(Some(file))
+}
+
+/// A captured PNG shrunk to `max_width`, as an image or saved in `file`. `unit_width` is the
+/// width of what was captured in the units the backend's points use: act_window divides
+/// image pixels by the scale to get them.
+pub fn screenshot_answer(
+    png: Vec<u8>,
+    unit_width: f64,
+    args: &Value,
+    file: Option<&str>,
+) -> Result<BackendResult, String> {
+    let max_edge = args["max_width"].as_f64().unwrap_or(1024.0);
+    let fit = crate::png::fit_png(png, max_edge)?;
+    let mut meta = serde_json::json!({ "width": fit.width, "height": fit.height, "scale": f64::from(fit.width) / unit_width });
+    let Some(file) = file else {
+        use base64::Engine;
+        let image = Image {
+            data: base64::engine::general_purpose::STANDARD.encode(&fit.png),
+            mime_type: "image/png".into(),
+        };
+        return Ok(BackendResult {
+            images: vec![image],
+            ..done(meta, None)
+        });
+    };
+    // As computer-use-linux does: a new file only, so a screenshot never replaces one.
+    let saved = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(file)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, &fit.png));
+    match saved {
+        Ok(()) => {
+            meta["file_path"] = serde_json::json!(file);
+            Ok(done(meta, None))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(failed(format!(
+            "could not save {file}: the file already exists"
+        ))),
+        Err(e) => Ok(failed(format!("could not save {file}: {e}"))),
+    }
+}
+
 /// For platforms perch has no backend for yet.
 pub struct Unsupported(pub &'static str);
 

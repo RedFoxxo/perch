@@ -5,7 +5,7 @@
 //! tools in the shapes computer-use-linux uses, so the tools stay one.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,9 +17,11 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::OnceCell;
 
-use crate::backend::{Backend, BackendResult, BoxFuture, Image};
+use crate::backend::{
+    Backend, BackendResult, BoxFuture, done, failed, screenshot_answer, screenshot_file,
+};
 use crate::js;
-use crate::png::{fit_png, png_size};
+use crate::png::png_size;
 use crate::tools::key;
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, serde::Serialize)]
@@ -96,26 +98,6 @@ fn background(fields: Value) -> Value {
 
 fn foreground(fields: Value) -> Value {
     request(fields, true, false)
-}
-
-fn done(data: Value, note: Option<String>) -> BackendResult {
-    BackendResult {
-        ok: true,
-        data,
-        message: String::new(),
-        images: Vec::new(),
-        note,
-    }
-}
-
-fn failed(message: impl Into<String>) -> BackendResult {
-    BackendResult {
-        ok: false,
-        data: Value::Null,
-        message: message.into(),
-        images: Vec::new(),
-        note: None,
-    }
 }
 
 fn op_failure(res: &OpResponse, fallback: String) -> BackendResult {
@@ -342,19 +324,10 @@ impl Windows {
     }
 
     async fn screenshot(&self, args: &Value) -> Result<BackendResult, String> {
-        let max_edge = args["max_width"].as_f64().unwrap_or(1024.0);
-        let file = args["screenshot_file_path"].as_str();
-        if let Some(file) = file {
-            let path = Path::new(file);
-            let png = path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("png"));
-            if !path.is_absolute() || !png {
-                return Ok(failed(format!(
-                    "file must be a new absolute path ending in .png, not {file}."
-                )));
-            }
-        }
+        let file = match screenshot_file(args) {
+            Ok(file) => file,
+            Err(refused) => return Ok(refused),
+        };
         let (png, unit_width) = match args["window_id"].as_f64() {
             None => {
                 let png = self.runtime.capture_screen().await?;
@@ -384,35 +357,7 @@ impl Windows {
                 (png, bounds.width)
             }
         };
-        let fit = fit_png(png, max_edge)?;
-        // Image pixels per window (or screen) unit: act_window divides points by it.
-        let mut meta = json!({ "width": fit.width, "height": fit.height, "scale": f64::from(fit.width) / unit_width });
-        let Some(file) = file else {
-            let image = Image {
-                data: STANDARD.encode(&fit.png),
-                mime_type: "image/png".into(),
-            };
-            return Ok(BackendResult {
-                images: vec![image],
-                ..done(meta, None)
-            });
-        };
-        // As computer-use-linux does: a new file only, so a screenshot never replaces one.
-        let saved = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(file)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, &fit.png));
-        match saved {
-            Ok(()) => {
-                meta["file_path"] = json!(file);
-                Ok(done(meta, None))
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(failed(format!(
-                "could not save {file}: the file already exists"
-            ))),
-            Err(e) => Ok(failed(format!("could not save {file}: {e}"))),
-        }
+        screenshot_answer(png, unit_width, args, file)
     }
 
     async fn run(&self, tool: &str, args: Value) -> Result<BackendResult, String> {

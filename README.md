@@ -3,14 +3,14 @@
 [![CI](https://github.com/RedFoxxo/perch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RedFoxxo/perch/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/RedFoxxo/perch)](https://github.com/RedFoxxo/perch/releases/latest)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.RedFoxxo%2Fperch-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.RedFoxxo/perch)
-[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)](#-install)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#-install)
 [![License: MIT](https://img.shields.io/github/license/RedFoxxo/perch)](LICENSE)
 
 [![perch MCP server](https://glama.ai/mcp/servers/RedFoxxo/perch/badges/card.svg)](https://glama.ai/mcp/servers/RedFoxxo/perch)
 
 A token-lean [MCP](https://modelcontextprotocol.io) server for desktop
-control. Your AI assistant sees and uses the apps on your Linux or Windows
-desktop with five compact tools: windows and their buttons, fields and text as
+control. Your AI assistant sees and uses the apps on your Linux, Windows or
+macOS desktop with five compact tools: windows and their buttons, fields and text as
 short lines, pictures only on demand.
 
 perch does no desktop work itself. On Linux it drives
@@ -18,7 +18,8 @@ perch does no desktop work itself. On Linux it drives
 (accessibility trees, screenshots, Wayland and X11 input, window targeting on
 GNOME, KDE, Hyprland, Sway and others). On Windows it drives the Windows
 runtime of [open-computer-use](https://github.com/opensymph/open-computer-use)
-(UI Automation, window messages, window capture). macOS is not supported yet.
+(UI Automation, window messages, window capture), and on macOS its macOS app
+(Accessibility, window capture, events posted to one app).
 
 Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -49,7 +50,7 @@ Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## 🚀 Quick start
 
-1. 📦 **Install perch:** Linux
+1. 📦 **Install perch:** Linux and macOS
    `curl -fsSL https://raw.githubusercontent.com/RedFoxxo/perch/main/install.sh | sh`,
    Windows (PowerShell)
    `irm https://raw.githubusercontent.com/RedFoxxo/perch/main/install.ps1 | iex`.
@@ -66,7 +67,7 @@ Then ask it "which windows are open?" or "press Save in the editor".
 
 | Way | For |
 |---|---|
-| [Install script](#install-script) | Linux, Windows: the usual way |
+| [Install script](#install-script) | Linux, macOS, Windows: the usual way |
 | [Claude Desktop bundle](#claude-desktop) | Claude Desktop on Windows, nothing else to install |
 | [By hand](#by-hand) | Downloading the file yourself |
 | [From source](#from-source-or-docker) | Rust users, or a Docker image |
@@ -74,7 +75,7 @@ Then ask it "which windows are open?" or "press Save in the editor".
 ### Install script
 
 ```sh
-# Linux
+# Linux and macOS
 curl -fsSL https://raw.githubusercontent.com/RedFoxxo/perch/main/install.sh | sh
 ```
 
@@ -123,12 +124,11 @@ folder on your `PATH` and rename it to `perch` (`perch.exe` on Windows):
 |---|---|
 | 🐧 Linux x64 | `perch-linux-x64` |
 | 🐧 Linux arm64 | `perch-linux-arm64` |
+| 🍎 macOS Apple silicon | `perch-macos-arm64` |
+| 🍎 macOS Intel | `perch-macos-x64` |
 | 🪟 Windows x64, also Windows on ARM | `perch-windows-x64.exe` |
 
-On Linux, make it executable: `chmod +x perch`. The release also has
-`perch-macos-arm64` and `perch-macos-x64`, so one setup can install perch
-everywhere; on macOS its tools answer that desktop control is not available
-yet.
+On Linux and macOS, make it executable: `chmod +x perch`.
 
 ### From source or Docker
 
@@ -150,6 +150,7 @@ it is used.
 |---|---|---|---|
 | 🐧 Linux | computer-use-linux 0.7.53 | 17 MB | `~/.local/share/perch` (or `$XDG_DATA_HOME/perch`) |
 | 🪟 Windows | open-computer-use 1.3.0 | 9 MB | `%LOCALAPPDATA%\perch` |
+| 🍎 macOS | open-computer-use 1.3.0 (its signed, notarized app, kept whole) | 9 MB | `~/.local/share/perch` |
 
 A new perch release may name a newer version; the old folder can then be
 deleted.
@@ -171,10 +172,36 @@ deleted.
 
 - 🪟 **Windows:** nothing else to install. Run perch in the signed-in desktop
   session, not over SSH or as a service.
+- 🍎 **macOS:** the app perch drives, Open Computer Use, needs two
+  permissions. They belong to that app, not to perch or your terminal; see
+  [Allowing Open Computer Use on macOS](#-allowing-open-computer-use-on-macos).
 
 `read_status` tells what is missing on a desktop, and how to fix it.
 
-### 🩺 Checking and fixing a Linux desktop
+### 🍎 Allowing Open Computer Use on macOS
+
+macOS lets an app read and use other apps' windows only with
+**Accessibility**, and see them only with **Screen & System Audio
+Recording**. These lists show only apps that asked, and Open Computer Use
+never asks on its own, so you add it yourself:
+
+1. Run `perch fix --all` in a terminal. It downloads the app if needed,
+   opens System Settings at **Accessibility**, and shows **Open Computer
+   Use** in a Finder window next to it.
+2. **Drag Open Computer Use from Finder into the list** and turn it on.
+   macOS asks for your password or Touch ID.
+3. perch then does the same for **Screen & System Audio Recording**: drag it
+   in, turn it on. If macOS offers to quit and reopen it, either answer is
+   fine.
+4. perch prints `✔ the desktop setup is ready`. Restart your MCP client.
+
+Without `perch fix`: in System Settings › Privacy & Security, open each list,
+click **+**, press ⌘⇧G, enter
+`~/.local/share/perch/open-computer-use-1.3.0/` and pick **Open Computer
+Use**. `perch doctor` checks both without asking for anything. To take them
+back, turn it off in both lists, or remove it with **−**.
+
+### 🩺 Checking and fixing a desktop (Linux, macOS)
 
 ```sh
 perch doctor               # what is missing, and how each item gets fixed
@@ -187,7 +214,7 @@ perch fix --undo           # accessibility and the GNOME extension back off, no 
 `perch doctor` prints one line per problem (`✘ problem: how to fix`, or
 `✔ the desktop setup is ready`) and exits 1 while something that is not
 optional is missing. Run it in a terminal on the desktop: over SSH it checks
-nothing and says so. On Windows and macOS it reports no problems.
+nothing and says so. On Windows it reports no problems.
 
 | Id | Problem | `perch fix` |
 |---|---|---|
@@ -201,6 +228,9 @@ nothing and says so. On Windows and macOS it reports no problems.
 | `tesseract` | Optional: no OCR for apps that show no buttons | Installs it |
 | `blocked` | The desktop program reports another blocker (what `read_status` shows) | By hand |
 | `desktop-program` | The desktop program could not check the desktop | By hand |
+| `macos-app` | macOS: Open Computer Use is not downloaded yet | Downloads it (`perch fetch`) |
+| `macos-accessibility` | macOS: Open Computer Use may not use Accessibility | Opens its guide and waits until you allow it |
+| `macos-screen-recording` | macOS: Open Computer Use may not record the screen | The same guide |
 
 Installing packages and `/dev/uinput` need administrator rights. perch never
 reads a password: it runs sudo when sudo needs none or you are in a terminal,
@@ -347,7 +377,20 @@ about 4,900 characters (~1,200 tokens).
 
 ## ⚠️ Limitations
 
-- **macOS** is not supported yet.
+- **macOS, element refs:** the app numbers a window's elements anew every
+  time it looks at the window, and it looks after every step. An `eN` is sent
+  only while the window has the same elements as at its `read_window` (a
+  changed value is fine); otherwise the step is refused and asks for a new
+  `read_window`.
+- **macOS, background input:** element clicks press the element through
+  Accessibility, and keys and typing are posted to the window's app, all
+  without focusing it; some apps ignore posted keys, so the step says to check
+  the result. Menu shortcuts (`cmd+a`, `cmd+s`) posted in the background
+  don't reach the menus (TextEdit ignored `cmd+a`): use a `focus` step and
+  `focused: true` for them. Pointer steps after a `focus` step never move the real pointer:
+  perch keeps open-computer-use's global pointer and foreground input off.
+- **macOS, refused apps:** open-computer-use leaves password managers out of
+  the window list.
 - **Apps without accessibility** (old toolkits, Wine, games, canvases) show no
   tree; use `read_screenshot` and `[x, y]` clicks there.
 - **Drags** on Linux take pixels of a whole-screen screenshot; on Windows,

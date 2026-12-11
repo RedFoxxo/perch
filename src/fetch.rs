@@ -1,5 +1,5 @@
 //! The desktop programs perch drives: computer-use-linux on Linux and open-computer-use
-//! on Windows. perch names one version of each and downloads it from its GitHub release
+//! on Windows and macOS. perch names one version of each and downloads it from its GitHub release
 //! the first time it is needed, into perch's data folder. Every file is checked against
 //! the SHA-256 written here before it is used.
 
@@ -46,7 +46,7 @@ const LINUX_ASSETS: [Asset; 3] = [
 ];
 
 /// open-computer-use publishes one npm package file with the programs for every system inside.
-const WINDOWS_PACKAGE: Asset = (
+const OPEN_COMPUTER_USE_PACKAGE: Asset = (
     "opensymph-open-computer-use-1.3.0.tgz",
     "e800b756424118c9afc9d18950a91a12e954831fbecb6ea2ac060967d325dc1c",
 );
@@ -206,6 +206,117 @@ fn unpack(package: &[u8], member: &str) -> Result<Vec<u8>, String> {
     Err(format!("open-computer-use's package has no {member}."))
 }
 
+/// open-computer-use's package file, checked.
+async fn open_computer_use_package() -> Result<Vec<u8>, String> {
+    let (name, sha256) = OPEN_COMPUTER_USE_PACKAGE;
+    let url = format!(
+        "https://github.com/opensymph/open-computer-use/releases/download/v{OPEN_COMPUTER_USE}/{name}"
+    );
+    download(&url, sha256).await
+}
+
+/// Where open-computer-use's macOS app is in its package file.
+const MACOS_APP: &str = "package/dist/Open Computer Use.app/";
+
+/// Every file of the folder `prefix` in a package file, with its path below `prefix` and
+/// its mode; links and other kinds are refused, so nothing lands outside the folder.
+fn unpack_folder(package: &[u8], prefix: &str) -> Result<Vec<(PathBuf, u32, Vec<u8>)>, String> {
+    let failed = |e: std::io::Error| format!("could not unpack open-computer-use's package: {e}");
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(package));
+    let mut files = Vec::new();
+    for entry in archive.entries().map_err(failed)? {
+        let mut entry = entry.map_err(failed)?;
+        let path = entry.path().map_err(failed)?.into_owned();
+        let Some(inner) = path.to_str().and_then(|p| p.strip_prefix(prefix)) else {
+            continue;
+        };
+        let inner = PathBuf::from(inner);
+        let plain = inner
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+        if entry.header().entry_type().is_dir() {
+            continue;
+        }
+        if !plain || !entry.header().entry_type().is_file() {
+            return Err(format!(
+                "open-computer-use's package has an unexpected entry {}.",
+                path.display()
+            ));
+        }
+        let mode = entry.header().mode().map_err(failed)?;
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut entry, &mut bytes).map_err(failed)?;
+        files.push((inner, mode, bytes));
+    }
+    if files.is_empty() {
+        return Err(format!("open-computer-use's package has no {prefix}."));
+    }
+    Ok(files)
+}
+
+/// Writes a folder next to `destination`, then renames it over, so a perch starting at the
+/// same time never runs a half-written app.
+fn place_folder(files: &[(PathBuf, u32, Vec<u8>)], destination: &Path) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("could not write {}: {e}", destination.display());
+    let mut staging = destination.as_os_str().to_owned();
+    staging.push(format!(".tmp-{}", std::process::id()));
+    let staging = PathBuf::from(staging);
+    let _ = std::fs::remove_dir_all(&staging);
+    let written = (|| {
+        for (inner, mode, bytes) in files {
+            let file = staging.join(inner);
+            if let Some(parent) = file.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&file, bytes)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode & 0o755))?;
+            }
+            #[cfg(not(unix))]
+            let _ = mode;
+        }
+        let _ = std::fs::remove_dir_all(destination);
+        std::fs::rename(&staging, destination)
+    })();
+    written.map_err(|e| {
+        let _ = std::fs::remove_dir_all(&staging);
+        failed(e)
+    })
+}
+
+/// open-computer-use's macOS app, and its program inside, when it is downloaded.
+fn macos_app() -> Result<(PathBuf, PathBuf), String> {
+    let app = data_dir()?
+        .join(format!("open-computer-use-{OPEN_COMPUTER_USE}"))
+        .join("Open Computer Use.app");
+    let program = app.join("Contents/MacOS/OpenComputerUse");
+    Ok((app, program))
+}
+
+pub fn has_open_computer_use_app() -> bool {
+    macos_app().is_ok_and(|(_, program)| program.exists())
+}
+
+/// open-computer-use's macOS app, downloaded on first use; the program inside it. It stays a
+/// whole, signed app: macOS grants its permissions to the app, not to perch.
+pub async fn open_computer_use_app() -> Result<PathBuf, String> {
+    let (app, program) = macos_app()?;
+    if program.exists() {
+        return Ok(program);
+    }
+    folder("open-computer-use", OPEN_COMPUTER_USE)?;
+    eprintln!(
+        "perch: downloading open-computer-use {OPEN_COMPUTER_USE} to {} (9 MB, once)",
+        app.display()
+    );
+    let package = open_computer_use_package().await?;
+    place_folder(&unpack_folder(&package, MACOS_APP)?, &app)?;
+    eprintln!("perch: open-computer-use {OPEN_COMPUTER_USE} is ready");
+    Ok(program)
+}
+
 /// open-computer-use's Windows program, downloaded on first use.
 pub async fn open_computer_use() -> Result<PathBuf, String> {
     let arch = if cfg!(target_arch = "aarch64") {
@@ -221,11 +332,7 @@ pub async fn open_computer_use() -> Result<PathBuf, String> {
         "perch: downloading open-computer-use {OPEN_COMPUTER_USE} to {} (9 MB, once)",
         exe.display()
     );
-    let (name, sha256) = WINDOWS_PACKAGE;
-    let url = format!(
-        "https://github.com/opensymph/open-computer-use/releases/download/v{OPEN_COMPUTER_USE}/{name}"
-    );
-    let package = download(&url, sha256).await?;
+    let package = open_computer_use_package().await?;
     place(
         &unpack(
             &package,
@@ -266,6 +373,87 @@ mod tests {
             "open-computer-use's package has no package/dist/windows/arm64/open-computer-use.exe."
         );
         assert!(unpack(b"not a package", "x").is_err());
+    }
+
+    #[test]
+    fn takes_the_macos_app_out_whole_with_its_modes_and_refuses_links() {
+        let package = |extra: Option<tar::EntryType>| {
+            let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+                Vec::new(),
+                flate2::Compression::fast(),
+            ));
+            for (path, mode, body) in [
+                ("package/LICENSE", 0o644, b"MIT".as_slice()),
+                (
+                    "package/dist/Open Computer Use.app/Contents/Info.plist",
+                    0o644,
+                    b"plist",
+                ),
+                (
+                    "package/dist/Open Computer Use.app/Contents/MacOS/OpenComputerUse",
+                    0o755,
+                    b"exe",
+                ),
+            ] {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(body.len() as u64);
+                header.set_mode(mode);
+                header.set_cksum();
+                builder.append_data(&mut header, path, body).unwrap();
+            }
+            if let Some(kind) = extra {
+                let mut header = tar::Header::new_gnu();
+                header.set_entry_type(kind);
+                header.set_size(0);
+                header.set_cksum();
+                builder
+                    .append_link(
+                        &mut header,
+                        "package/dist/Open Computer Use.app/Contents/x",
+                        "/etc/passwd",
+                    )
+                    .unwrap();
+            }
+            builder.into_inner().unwrap().finish().unwrap()
+        };
+        let files = unpack_folder(&package(None), MACOS_APP).unwrap();
+        let found: Vec<(&str, u32)> = files
+            .iter()
+            .map(|(p, mode, _)| (p.to_str().unwrap(), *mode & 0o777))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("Contents/Info.plist", 0o644),
+                ("Contents/MacOS/OpenComputerUse", 0o755)
+            ]
+        );
+        let link = unpack_folder(&package(Some(tar::EntryType::Symlink)), MACOS_APP).unwrap_err();
+        assert!(link.contains("unexpected entry"), "{link}");
+
+        let dir = std::env::temp_dir().join(format!("perch-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let app = dir.join("Open Computer Use.app");
+        std::fs::create_dir_all(app.join("Contents/old")).unwrap();
+        place_folder(&files, &app).unwrap();
+        // The app is replaced as a whole, and no staging folder is left.
+        assert!(!app.join("Contents/old").exists());
+        assert_eq!(
+            std::fs::read(app.join("Contents/MacOS/OpenComputerUse")).unwrap(),
+            b"exe"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(app.join("Contents/MacOS/OpenComputerUse"))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o755);
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

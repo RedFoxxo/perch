@@ -136,7 +136,7 @@ pub const TOOLS: [Tool; 5] = [
     Tool {
         name: "read_screenshot",
         description: "Picture of one window (or the whole screen without window), longest side max_edge px. \
-            A window is captured in the background on Hyprland and Windows; elsewhere it comes to the front. \
+            A window is captured in the background on Hyprland, Windows and macOS; elsewhere it comes to the front. \
             Costs image tokens: prefer read_window. With file, saves a PNG there instead.",
         raises: true,
         schema: || {

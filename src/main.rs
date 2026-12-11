@@ -1,10 +1,12 @@
 //! perch: a token-lean MCP server for desktop control.
 
 mod backend;
+mod client;
 mod doctor;
 mod fetch;
 mod js;
 mod linux;
+mod macos;
 mod mcp;
 mod png;
 mod tools;
@@ -28,13 +30,13 @@ Usage:
   perch                          serve MCP on stdio
   perch fetch                    download the desktop program now, instead of on the first tool call
   perch setup-window-targeting   GNOME: install the Shell extension that lists and focuses windows
-  perch doctor [--json]          Linux: list what the desktop still needs, and how each item gets fixed
-  perch fix <id>                 fix one problem doctor listed; may ask for your password
+  perch doctor [--json]          Linux, macOS: list what the desktop still needs, and how each item gets fixed
+  perch fix <id>                 fix one problem doctor listed; may ask for your password (Linux)
   perch fix --all [--optional]   fix every problem perch can; --optional adds the optional ones (OCR)
   perch fix --undo               turn accessibility and the GNOME extension back off, remove /dev/uinput access
 
-perch drives computer-use-linux (Linux) or open-computer-use (Windows). It downloads one
-checked version of it on first use, into PERCH_HOME (default: ~/.local/share/perch,
+perch drives computer-use-linux (Linux) or open-computer-use (Windows, macOS). It downloads
+one checked version of it on first use, into PERCH_HOME (default: ~/.local/share/perch,
 on Windows %LOCALAPPDATA%\\perch).
 
 Options:
@@ -81,9 +83,12 @@ async fn main() -> ExitCode {
 /// perch do not depend on.
 #[allow(deprecated)]
 fn install_tls() {
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .expect("no other TLS provider is installed");
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        rustls::crypto::ring::default_provider()
+            .install_default()
+            .expect("no other TLS provider is installed");
+    });
 }
 
 async fn serve() -> ExitCode {
@@ -95,6 +100,9 @@ async fn serve() -> ExitCode {
     } else if cfg!(windows) {
         let runtime = windows::OpenComputerUse::new(|| Box::pin(fetch::open_computer_use()));
         Arc::new(windows::Windows::new(Arc::new(runtime)))
+    } else if cfg!(target_os = "macos") {
+        let runtime = macos::OpenComputerUseApp::new(|| Box::pin(fetch::open_computer_use_app()));
+        Arc::new(macos::Mac::new(Arc::new(runtime)))
     } else {
         Arc::new(backend::Unsupported(std::env::consts::OS))
     };
@@ -110,6 +118,8 @@ async fn fetch() -> ExitCode {
         fetch::computer_use_linux().await.map(|p| p.main)
     } else if cfg!(windows) {
         fetch::open_computer_use().await
+    } else if cfg!(target_os = "macos") {
+        fetch::open_computer_use_app().await
     } else {
         Err(format!(
             "desktop control on {} is not available yet.",

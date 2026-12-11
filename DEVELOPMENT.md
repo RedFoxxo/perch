@@ -51,8 +51,10 @@ first call downloads open-computer-use, as a user's does. It types into
 Notepad and kills the Notepad process it started, so it refuses to start while
 another Notepad window is open. CI runs it on `windows-latest`.
 
-There is no Linux check of this kind: it would drive your real windows. After
-a change to `src/linux.rs`, try the five tools by hand on a Linux desktop.
+There is no Linux or macOS check of this kind: it would drive your real
+windows, and macOS lets no CI runner grant the app its permissions. After a
+change to `src/linux.rs` or `src/macos.rs`, try the five tools by hand on that
+desktop.
 
 ## Moving to a new computer-use-linux or open-computer-use
 
@@ -70,9 +72,12 @@ Both versions and the SHA-256 of every downloaded file are in `src/fetch.rs`.
    done
    ```
 
-2. **open-computer-use:** change `OPEN_COMPUTER_USE` and `WINDOWS_PACKAGE`
-   (the release's `.tgz` and the `sha256sum` of that file). Check that the
-   package still has `package/dist/windows/{amd64,arm64}/open-computer-use.exe`.
+2. **open-computer-use:** change `OPEN_COMPUTER_USE` and
+   `OPEN_COMPUTER_USE_PACKAGE` (the release's `.tgz` and the `sha256sum` of
+   that file). Check that the package still has
+   `package/dist/windows/{amd64,arm64}/open-computer-use.exe` and
+   `package/dist/Open Computer Use.app/`, and that the app's tree lines and
+   `get_window_state` answer keep the shapes `src/macos.rs` reads.
 3. `cargo test`. `src/upstream.rs` names the fields perch reads from
    computer-use-linux; `src/windows.rs` the request and answer fields of
    open-computer-use's `op` command.

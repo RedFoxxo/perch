@@ -43,7 +43,8 @@ Rust (edition 2024, stable, 1.85 or newer): `tokio` (current-thread runtime),
 `serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
 `ring` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
 package), `tar`, `base64`. No MCP SDK: `src/mcp.rs` serves the protocol by
-hand and `src/linux.rs` is a minimal client for computer-use-linux. Add a
+hand and `src/client.rs` is a minimal client for the desktop programs that are MCP
+servers (computer-use-linux, open-computer-use's macOS app). Add a
 crate only for a concrete need these cannot meet.
 
 The version lives only in `Cargo.toml`. Commands, the Windows desktop check,
@@ -55,15 +56,20 @@ moving to a new desktop program and releasing: `DEVELOPMENT.md`.
 src/
   main.rs       `perch` (stdio server; picks the backend by system), `perch fetch`, `perch setup-window-targeting`,
                 `perch doctor`, `perch fix`, --version, --help
-  doctor.rs     `perch doctor` and `perch fix` (Linux): the probe, the list of needs, how each fix gets root
+  doctor.rs     `perch doctor` and `perch fix` (Linux; on macOS the app's two permissions): the probe, the list of needs, how each fix gets root
                 (sudo, pkexec, or the host's dialog through Hyprland), and the JSON installers read. With
                 nothing missing it asks the desktop program what `read_status` asks (`tools::read::doctor`)
   mcp.rs        MCP over stdio by hand: initialize, ping, tools/list, tools/call. One tool call at a time
                 (they share a desktop and a session); exits when stdin closes
   backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.
                 parse_result turns an MCP answer into ok/data/message/images; Unsupported for other systems
+  client.rs     a minimal MCP client over stdio: starts a desktop program's server, matches answers by id
   linux.rs      the Linux backend: starts computer-use-linux as an MCP server on the first call (program()
-                builds the command and its environment), matches answers by id, starts it again after it exits
+                builds the command and its environment), starts it again after it exits
+  macos.rs      the macOS backend: open-computer-use's macOS app as an MCP server (run as the app, so macOS
+                grants the app its permissions), answered in computer-use-linux's shapes. Its tree comes as
+                text lines, kept as element lines; e-refs are sent only while the window has the same elements.
+                Compiled and tested everywhere
   windows.rs    the Windows backend: answers the same tool names in computer-use-linux's shapes over
                 open-computer-use's `op` command, one process per operation. Every request sets every gate
                 itself (`request()`), so the user's environment can't widen one. Compiled and tested everywhere
@@ -107,6 +113,12 @@ an answer or a request. Window ids are numbers (compositor addresses up to
   pointer, no focus, no UI Automation text fallback); only steps after a
   `focus` step open the foreground gate. Pointer steps re-read the window's
   bounds and refuse when it changed size since its screenshot.
+- macOS: every request runs with the global pointer and foreground input gates off
+  (`gated()`); a plain element click is the `AXPress` action. The app numbers elements anew
+  whenever it looks at a window, and it looks after every action and screenshot: an e-ref is
+  refused once the window's elements changed since its read (`shape()`). Pointer steps take
+  pixels of the app's own capture; the app drops it after each step, so perch looks again and
+  refuses when the window changed size.
 - Window ids come back for new windows once a window closes: `act_window`
   lists windows first and refuses an id whose app or process changed.
 

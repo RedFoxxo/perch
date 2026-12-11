@@ -71,16 +71,22 @@ impl Walk<'_> {
             .and_then(|t| t.content.as_deref())
             .filter(|t| !t.is_empty() && Some(*t) != name);
         let shown = node.role != "application"
-            && (name.is_some()
+            && (node.line.is_some()
+                || name.is_some()
                 || text.is_some()
                 || has("editable")
                 || INTERACTIVE.contains(&node.role.as_str()));
         let mut next = depth;
         if shown {
-            let mut line = format!("{}[e{} {}", "  ".repeat(depth), node.index, node.role);
-            if let Some(name) = name {
-                line.push(' ');
-                line.push_str(&js::quote(name));
+            let mut line = format!("{}[e{} ", "  ".repeat(depth), node.index);
+            match (&node.line, name) {
+                (Some(described), _) => line.push_str(described),
+                (None, Some(name)) => {
+                    line.push_str(&node.role);
+                    line.push(' ');
+                    line.push_str(&js::quote(name));
+                }
+                (None, None) => line.push_str(&node.role),
             }
             // Toolkits drop both for a disabled control; a page tab can be enabled without being sensitive.
             if !has("enabled") && !has("sensitive") {
@@ -181,6 +187,22 @@ mod tests {
         );
         // A small fraction of the JSON tree.
         assert!(out.len() < THUNAR.len() / 10);
+    }
+
+    #[test]
+    fn shows_an_element_described_as_a_line_as_it_is_with_its_states() {
+        let nodes: Vec<TreeNode> = serde_json::from_str(
+            r#"[
+                { "index": 0, "role": "", "line": "standard window Notes", "states": ["enabled", "showing"] },
+                { "index": 1, "parent_index": 0, "role": "", "line": "button Save", "states": ["showing"] },
+                { "index": 2, "parent_index": 0, "role": "", "line": "text field Title, Value: Shopping", "states": ["enabled", "showing", "editable"], "text": { "content": "milk" } }
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            format_tree(&nodes),
+            "[e0 standard window Notes]\n  [e1 button Save disabled]\n  [e2 text field Title, Value: Shopping editable] \"milk\""
+        );
     }
 
     #[test]

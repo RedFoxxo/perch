@@ -1,5 +1,5 @@
-//! `perch doctor` and `perch fix`: what a Linux desktop still needs before the tools work,
-//! and the repair of each item. `needs` is the list (pure, from a `Probe`); `route` says how
+//! `perch doctor` and `perch fix`: what a Linux desktop or a Mac still needs before the tools
+//! work, and the repair of each item. `needs` is the list (pure, from a `Probe`); `route` says how
 //! a repair gets administrator rights here. When nothing is missing, doctor asks the desktop
 //! program the same question `read_status` does, so the two never disagree.
 
@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 
 use crate::tools::read;
 use crate::upstream::Doctor;
-use crate::{fetch, linux};
+use crate::{fetch, linux, macos};
 
 /// Every id doctor can report, for `perch fix` to tell a typo from a problem that is gone.
-const IDS: [&str; 10] = [
+const IDS: [&str; 13] = [
     "accessibility",
     "gsettings",
     "gnome-extension",
@@ -27,10 +27,17 @@ const IDS: [&str; 10] = [
     "tesseract",
     "blocked",
     "desktop-program",
+    "macos-app",
+    "macos-accessibility",
+    "macos-screen-recording",
 ];
+/// How long `perch fix` waits for the user to allow Open Computer Use in System Settings.
+const ALLOW_WAIT: Duration = Duration::from_secs(180);
 const SKIPPED: &str = "no desktop session here; run it from a terminal on your desktop";
 const USAGE: &str = "perch: usage: perch fix <id> | perch fix --all [--optional] | perch fix --undo (ids: perch doctor --json)";
 const RESTART_APPS: &str = "Restart the apps the AI should use, so they pick up accessibility.";
+const RESTART_PERCH: &str =
+    "Restart your AI tool, so perch starts Open Computer Use with its new permissions.";
 const LOG_OUT: &str = "Log out and back in, so GNOME loads the window extension.";
 /// The desktop program answers its doctor in well under a second.
 const ASK: Duration = Duration::from_secs(15);
@@ -301,6 +308,11 @@ enum Action {
     Packages(Vec<&'static str>),
     Uinput,
     GnomeExtension,
+    /// Downloads open-computer-use's macOS app.
+    MacosApp,
+    /// Opens System Settings at each macOS permission still off, for the user to drag the
+    /// app in, and waits until it is on.
+    MacosPermissions,
 }
 
 /// One thing the desktop tools still need here.
@@ -492,7 +504,10 @@ impl Route {
 /// How `perch fix` gets what `action` needs, or `None` when only the user can do it.
 fn route(action: &Action, probe: &Probe) -> Option<Route> {
     match action {
-        Action::Accessibility | Action::GnomeExtension => return Some(Route::User),
+        Action::Accessibility
+        | Action::GnomeExtension
+        | Action::MacosApp
+        | Action::MacosPermissions => return Some(Route::User),
         Action::Packages(_) if probe.package_manager.is_none() => return None,
         Action::Uinput if probe.in_container => {
             return probe.on("hyprland").then_some(Route::HostDialog);
@@ -523,6 +538,13 @@ fn say(action: &Action, route: Route, probe: &Probe) -> String {
             probe.package_manager.map_or("", |m| m.name)
         ),
         Action::Uinput => "gives your login access to /dev/uinput".into(),
+        Action::MacosApp => {
+            "downloads Open Computer Use (9 MB), the app perch drives, and checks it".into()
+        }
+        Action::MacosPermissions => format!(
+            "opens System Settings and shows Open Computer Use in Finder: drag it into the list and turn it on; perch waits up to {} minutes",
+            ALLOW_WAIT.as_secs() / 60
+        ),
     };
     format!("{what}{}", route.says())
 }
@@ -581,6 +603,9 @@ async fn ask_desktop_program() -> Option<Need> {
 
 /// Everything doctor reports here, with the probe it came from.
 async fn look() -> (Probe, Result<Vec<Need>, &'static str>) {
+    if cfg!(target_os = "macos") {
+        return (Probe::default(), Ok(macos_needs().await));
+    }
     if !cfg!(target_os = "linux") {
         return (Probe::default(), Ok(Vec::new()));
     }
@@ -595,6 +620,149 @@ async fn look() -> (Probe, Result<Vec<Need>, &'static str>) {
         }
     }
     (probe, found)
+}
+
+fn macos_app() -> macos::OpenComputerUseApp {
+    macos::OpenComputerUseApp::new(|| Box::pin(fetch::open_computer_use_app()))
+}
+
+/// What a Mac still needs: the app perch drives, and its two permissions. Doctor never
+/// downloads; with nothing missing it asks the app what `read_status` asks.
+async fn macos_needs() -> Vec<Need> {
+    if !fetch::has_open_computer_use_app() {
+        return vec![
+            Need::new(
+                "macos-app",
+                "Open Computer Use, the app perch drives on macOS, is not downloaded yet",
+                "run `perch fetch`",
+            )
+            .fixed_by(Action::MacosApp),
+        ];
+    }
+    let app = macos_app();
+    let permissions = match tokio::time::timeout(ASK, macos::MacRuntime::permissions(&app)).await {
+        Ok(Ok(permissions)) => permissions,
+        Ok(Err(why)) => return blocker(Err(why)).into_iter().collect(),
+        Err(_) => {
+            return blocker(Err(format!("no answer in {} s", ASK.as_secs())))
+                .into_iter()
+                .collect();
+        }
+    };
+    macos_permission_needs(permissions, async {
+        let backend = macos::Mac::new(Arc::new(app));
+        match tokio::time::timeout(ASK, read::doctor(&backend)).await {
+            Ok(Ok(Ok(doctor))) => Ok(doctor),
+            Ok(Ok(Err(why)) | Err(why)) => Err(why),
+            Err(_) => Err(format!("no answer in {} s", ASK.as_secs())),
+        }
+    })
+    .await
+}
+
+/// The permissions Open Computer Use still needs; with both allowed, what `ask` reports.
+async fn macos_permission_needs(
+    permissions: macos::Permissions,
+    ask: impl Future<Output = Result<Doctor, String>>,
+) -> Vec<Need> {
+    let settings = "System Settings › Privacy & Security";
+    let mut needs = Vec::new();
+    if !permissions.accessibility {
+        needs.push(
+            Need::new(
+                "macos-accessibility",
+                "Open Computer Use is not allowed to use Accessibility, so the AI can neither read nor use windows",
+                format!("turn on Open Computer Use in {settings} › Accessibility"),
+            )
+            .fixed_by(Action::MacosPermissions),
+        );
+    }
+    if !permissions.screen_recording {
+        needs.push(
+            Need::new(
+                "macos-screen-recording",
+                "Open Computer Use is not allowed to record the screen, so the AI gets no screenshots",
+                format!("turn on Open Computer Use in {settings} › Screen & System Audio Recording"),
+            )
+            .fixed_by(Action::MacosPermissions),
+        );
+    }
+    if needs.is_empty() {
+        needs.extend(blocker(ask.await));
+    }
+    needs
+}
+
+/// The two macOS permissions: System Settings' pane for each, and its name there.
+const MACOS_PANES: [(&str, &str); 2] = [
+    ("Privacy_Accessibility", "Accessibility"),
+    ("Privacy_ScreenCapture", "Screen & System Audio Recording"),
+];
+
+/// Opens System Settings at a permission's list and shows the app in Finder next to it.
+fn show_pane_and_app(pane: &str, app: &Path) {
+    let url = format!("x-apple.systempreferences:com.apple.preference.security?{pane}");
+    for args in [vec![url.as_str()], vec!["-R", &app.to_string_lossy()]] {
+        let _ = Command::new("/usr/bin/open")
+            .args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+/// For each permission still off: opens its list in System Settings and shows the app in
+/// Finder, for the user to drag it in, then waits until macOS reports it on. The lists only
+/// show apps that asked, and Open Computer Use never asks, so dragging it in is the way.
+async fn allow_macos_permissions() -> Result<(), String> {
+    let program = fetch::open_computer_use_app().await?;
+    let Some(app) = program.ancestors().nth(3).map(Path::to_path_buf) else {
+        return Err(format!("{} is not inside an app", program.display()));
+    };
+    let runtime = macos_app();
+    let granted = |p: macos::Permissions, step: usize| {
+        if step == 0 {
+            p.accessibility
+        } else {
+            p.screen_recording
+        }
+    };
+    for (step, (pane, list)) in MACOS_PANES.into_iter().enumerate() {
+        if macos::MacRuntime::permissions(&runtime)
+            .await
+            .is_ok_and(|p| granted(p, step))
+        {
+            continue;
+        }
+        show_pane_and_app(pane, &app);
+        println!(
+            "  {list}: drag \"Open Computer Use\" from the Finder window into the list in System\n  Settings and turn it on (macOS asks for your password or Touch ID). Waiting…"
+        );
+        let start = std::time::Instant::now();
+        loop {
+            if start.elapsed() >= ALLOW_WAIT {
+                return Err(format!(
+                    "{list} not allowed within {} minutes",
+                    ALLOW_WAIT.as_secs() / 60
+                ));
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            if macos::MacRuntime::permissions(&runtime)
+                .await
+                .is_ok_and(|p| granted(p, step))
+            {
+                println!("  ✔ {list}");
+                break;
+            }
+            // macOS applies Screen Recording to the app's next start: a helper started before
+            // it was allowed keeps answering no, unless the user chose Quit & Reopen.
+            if step == 1 {
+                macos::restart_helper(&program);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The findings as `perch doctor --json` prints them.
@@ -787,6 +955,11 @@ async fn apply(action: &Action, route: Route, probe: &Probe) -> Result<(), Strin
                 Err(String::new())
             }
         }
+        Action::MacosApp => {
+            crate::install_tls();
+            fetch::open_computer_use_app().await.map(|_| ())
+        }
+        Action::MacosPermissions => allow_macos_permissions().await,
     }
 }
 
@@ -838,7 +1011,8 @@ async fn fix_one(id: &str) -> ExitCode {
     match action {
         Action::Accessibility => println!("{RESTART_APPS}"),
         Action::GnomeExtension => println!("{LOG_OUT}"),
-        Action::Packages(_) | Action::Uinput => {}
+        Action::MacosPermissions => println!("{RESTART_PERCH}"),
+        Action::Packages(_) | Action::Uinput | Action::MacosApp => {}
     }
     ExitCode::SUCCESS
 }
@@ -860,11 +1034,14 @@ async fn fix_all(optional: bool) -> ExitCode {
         .collect();
     // Packages first: on Hyprland in a container, the host step needs hyprctl.
     todo.sort_by_key(|(_, action)| match action {
-        Action::Accessibility | Action::GnomeExtension => 0,
-        Action::Packages(_) => 1,
+        Action::Accessibility | Action::GnomeExtension | Action::MacosApp => 0,
+        Action::Packages(_) | Action::MacosPermissions => 1,
         Action::Uinput => 2,
     });
+    // Both macOS permissions are allowed in the one guide.
+    todo.dedup_by(|(_, a), (_, b)| a == b);
     let mut restart_apps = false;
+    let mut restart_perch = false;
     for (need, action) in todo {
         let Some(route) = route(action, &probe) else {
             continue;
@@ -875,7 +1052,11 @@ async fn fix_all(optional: bool) -> ExitCode {
             println!("  failed{}", reason(&result));
         }
         restart_apps |= *action == Action::Accessibility && result.is_ok();
+        restart_perch |= *action == Action::MacosPermissions && result.is_ok();
         probe = Probe::read();
+    }
+    if restart_perch {
+        println!("{RESTART_PERCH}");
     }
     let left = look().await.1.unwrap_or_default();
     let left: Vec<&Need> = left.iter().filter(|n| optional || !n.optional).collect();
@@ -972,6 +1153,57 @@ pub async fn fix(args: &[String]) -> ExitCode {
 mod tests {
     use super::*;
     use crate::upstream::Readiness;
+
+    #[tokio::test]
+    async fn a_mac_needs_both_permissions_of_the_app_and_one_fix_allows_them() {
+        let allowed = |accessibility, screen_recording| macos::Permissions {
+            accessibility,
+            screen_recording,
+        };
+        let ready = || async {
+            Ok(Doctor {
+                readiness: Readiness {
+                    can_build_accessibility_tree: true,
+                    can_send_development_input: true,
+                    can_query_windows: true,
+                    blockers: Vec::new(),
+                },
+                notes: None,
+                setup_hint: None,
+            })
+        };
+        let needs = macos_permission_needs(allowed(false, false), ready()).await;
+        let ids: Vec<&str> = needs.iter().map(|n| n.id).collect();
+        assert_eq!(ids, ["macos-accessibility", "macos-screen-recording"]);
+        assert!(
+            needs
+                .iter()
+                .all(|n| n.action == Some(Action::MacosPermissions))
+        );
+        let probe = Probe::default();
+        let report = report(&Ok(needs), &probe);
+        assert_eq!(
+            report["problems"][0]["fix"]["run"],
+            json!(["perch", "fix", "macos-accessibility"])
+        );
+        // As the user: no password.
+        assert!(report["problems"][0]["fix"].get("needs").is_none());
+
+        assert!(
+            macos_permission_needs(allowed(true, true), ready())
+                .await
+                .is_empty()
+        );
+        // Both allowed, but the app reports a problem: that is what doctor shows.
+        let stuck = macos_permission_needs(allowed(true, true), async {
+            Err("Timed out waiting for Open Computer Use.app agent to start.".to_string())
+        })
+        .await;
+        assert_eq!(stuck[0].id, "desktop-program");
+        for id in ["macos-app", "macos-accessibility", "macos-screen-recording"] {
+            assert!(IDS.contains(&id));
+        }
+    }
 
     fn manager(name: &str) -> Option<&'static Manager> {
         MANAGERS.iter().find(|m| m.name == name)

@@ -52,6 +52,9 @@ pub struct TreeNode {
     pub actions: Option<Vec<String>>,
     pub text: Option<Text>,
     pub value: Option<NodeValue>,
+    /// perch's own, from backends that get an element as a line of text (macOS): shown as it
+    /// is, in place of the role and name.
+    pub line: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

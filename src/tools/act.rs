@@ -11,12 +11,12 @@ use crate::backend::BackendResult;
 use crate::js;
 
 pub const DESCRIPTION: &str = "Run steps in one window, in order; stops at the first that fails. \
-    Targets: e-refs from read_window, or [x, y] pixels of this window's last read_screenshot (drag: of a whole-screen read_screenshot; Windows: of the window's). \
+    Targets: e-refs from read_window, or [x, y] pixels of this window's last read_screenshot (drag: of a whole-screen read_screenshot; Windows, macOS: of the window's). \
     Element clicks, set and action don't bring the window to the front (Windows: classic controls may, and the step says so). \
-    Keys and typing stay in the background on Hyprland and Windows (some Windows apps ignore them: check); elsewhere they focus the window. \
+    Keys and typing stay in the background on Hyprland, Windows and macOS (some apps ignore them, macOS shortcuts too: check); elsewhere they focus the window. \
     Mouse steps ([x, y] clicks, right or double clicks, scroll, drag) need a focus step first, which shows the window to the user. \
     focused: true sends real keys (any layout and characters) to the window after a focus step; refused if the focus moved. \
-    then: tree (default after read_window), screenshot (raises the window except on Hyprland and Windows) or none.";
+    then: tree (default after read_window), screenshot (raises the window except on Hyprland, Windows, macOS) or none.";
 
 // The tool description says what refs and points are, once; per-field descriptions would repeat it in every step.
 fn ref_schema() -> Value {

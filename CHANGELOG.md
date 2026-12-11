@@ -4,6 +4,21 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## 2.2.0 — unreleased
+
+- **macOS.** perch drives open-computer-use's macOS app (1.3.0, the version
+  and package it already uses on Windows), downloaded on first use, checked,
+  and kept whole as the signed app macOS grants its permissions to. The five
+  tools work as on the other systems; element clicks, keys and typing go to
+  the window's app in the background.
+- The tool descriptions name macOS where keys, typing and window
+  screenshots stay in the background.
+- **`perch doctor` and `perch fix` on macOS** report the app's Accessibility
+  and Screen Recording permissions (`macos-accessibility`,
+  `macos-screen-recording`) and the app itself (`macos-app`); `perch fix`
+  opens each list in System Settings, shows the app in Finder to drag in, and
+  waits until it is on.
+
 ## 2.1.1 — 2026-12-04
 
 The first release with `doctor` and `fix`: 2.1.0 was tagged but never published,
