@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## 2.2.0 — unreleased
+## 2.2.0 — 2026-12-11
 
 - **macOS.** perch drives open-computer-use's macOS app (1.3.0, the version
   and package it already uses on Windows), downloaded on first use, checked,

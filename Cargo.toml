@@ -2,7 +2,7 @@
 # On crates.io as perch-mcp (`perch` is another crate there); the program is still `perch`.
 name = "perch-mcp"
 # The one place the version lives: `perch --version` and `serverInfo.version` read it.
-version = "2.1.1"
+version = "2.2.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Token-lean MCP server for desktop control: five compact tools to see and use the apps on a Linux, macOS or Windows desktop"
