@@ -39,8 +39,8 @@ Releases are listed in [CHANGELOG.md](CHANGELOG.md).
   `[e34 button "Save" disabled]`, and the assistant acts on `e34`. Screenshots
   are for apps that show nothing to accessibility.
 - 🙈 **Your screen stays yours where it can.** Element clicks run in the
-  background. On Hyprland and Windows, keys, typing and window screenshots do
-  too. A step that would show a window needs an explicit `focus` step.
+  background. On Hyprland, Windows and macOS, keys, typing and window
+  screenshots do too. A step that would show a window needs an explicit `focus` step.
 - 🛑 **Refuses instead of guessing.** A window id that now belongs to another
   app, a point outside the screenshot, keys after the focus moved: nothing is
   sent, and the answer says how to go on.
@@ -338,8 +338,8 @@ and ask before acting:
 | `read_` | Looks: windows, elements, screenshots, status | allow |
 | `act_` | Clicks, types and moves things in a window | ask |
 
-`read_screenshot` of a window brings that window to the front outside Hyprland
-and Windows, so perch does not mark it read-only for the client.
+`read_screenshot` of a window brings that window to the front outside Hyprland,
+Windows and macOS, so perch does not mark it read-only for the client.
 
 ### 📚 Tool list
 
@@ -363,7 +363,7 @@ about 4,900 characters (~1,200 tokens).
   window's last `read_screenshot`; perch converts them, and refuses points
   outside that image.
 - 🙈 **Background first.** Clicking an element whose primary action is click,
-  press or toggle (Windows: invoke, select or toggle) runs that action without
+  press or toggle (Windows: invoke, select or toggle; macOS: press) runs that action without
   focusing the window. Other elements (a table cell that expands or edits) are
   refused with their action names, to use as an `action` step. Mouse steps
   need an explicit `focus` step, and keys for the focused window are refused
@@ -397,8 +397,8 @@ about 4,900 characters (~1,200 tokens).
   the window list.
 - **Apps without accessibility** (old toolkits, Wine, games, canvases) show no
   tree; use `read_screenshot` and `[x, y]` clicks there.
-- **Drags** on Linux take pixels of a whole-screen screenshot; on Windows,
-  pixels of the window's screenshot, like clicks.
+- **Drags** on Linux take pixels of a whole-screen screenshot; on Windows and
+  macOS, pixels of the window's screenshot, like clicks.
 - **Linux without glibc** (Alpine and other musl systems): perch itself runs,
   but the computer-use-linux build it downloads does not. Point
   `COMPUTER_USE_LINUX_BIN` at a build for your system.
