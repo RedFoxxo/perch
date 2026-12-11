@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## Unreleased
+## 2.3.0 — 2026-12-11
 
 - **After an action, only what changed.** `act_window`'s tree (the default
   after `read_window`) is now just the lines that changed since the last read,
