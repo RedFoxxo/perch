@@ -64,7 +64,7 @@ Both versions and the SHA-256 of every downloaded file are in `src/fetch.rs`.
    checksums in `LINUX_ASSETS` from the release's `.sha256` files:
 
    ```sh
-   v=0.7.53
+   v=0.7.68
    for f in computer-use-linux computer-use-linux-cosmic computer-use-linux-indicator; do
      for a in x86_64 aarch64; do
        curl -fsSL "https://github.com/agent-sh/computer-use-linux/releases/download/v$v/$f-$a-unknown-linux-gnu.sha256"

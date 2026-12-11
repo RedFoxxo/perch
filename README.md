@@ -148,7 +148,7 @@ it is used.
 
 | System | Program | Download | Kept in |
 |---|---|---|---|
-| 🐧 Linux | computer-use-linux 0.7.53 | 17 MB | `~/.local/share/perch` (or `$XDG_DATA_HOME/perch`) |
+| 🐧 Linux | computer-use-linux 0.7.68 | 17 MB | `~/.local/share/perch` (or `$XDG_DATA_HOME/perch`) |
 | 🪟 Windows | open-computer-use 1.3.0 | 9 MB | `%LOCALAPPDATA%\perch` |
 | 🍎 macOS | open-computer-use 1.3.0 (its signed, notarized app, kept whole) | 9 MB | `~/.local/share/perch` |
 
