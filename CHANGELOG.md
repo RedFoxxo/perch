@@ -12,6 +12,11 @@ server handshake.
   step, the reason names e-refs, windows and `read_window` instead of its own
   `element_index`, `window_id` and `get_app_state`, so the agent knows how to
   recover. The reason is otherwise kept whole.
+- **Flatpak apps: how to act instead.** Their elements belong to another
+  process (the sandbox's accessibility proxy), so the desktop program refuses
+  every element step even right after a read. The refusal now says so and to
+  use keys and typing, or a focus step and clicks at screenshot points, instead
+  of reading the window again.
 
 ## 2.2.0 — 2026-12-11
 
