@@ -7,11 +7,11 @@ server handshake.
 ## Unreleased
 
 - **After an action, only what changed.** `act_window`'s tree (the default
-  after `read_window`) is now just the block of lines that changed since the
-  last read, after the line it follows, when every other line kept its e-ref
-  and the block is shorter than the tree; "The tree did not change." when
-  nothing did. Otherwise the whole tree comes back as before. A key press in
-  GNOME Files answered about 300 characters instead of its 1,200-character tree.
+  after `read_window`) is now just the lines that changed since the last read,
+  each after the line it follows, when every other line kept its e-ref and the
+  change is shorter than the tree; "The tree did not change." when nothing
+  did. Otherwise the whole tree comes back as before. A key press in GNOME
+  Files answered 180 characters instead of its 1,511-character tree.
 - Dependencies updated (`serde` 1.0.229, since yanked from crates.io, to 1.0.230).
 
 ## 2.2.1 — 2026-12-11

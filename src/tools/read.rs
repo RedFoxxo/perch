@@ -196,12 +196,33 @@ fn changes(before: &str, now: &str) -> Option<String> {
     let mut out = vec![
         "Changed since the last read (other lines and their e-refs are as they were):".to_string(),
     ];
-    out.push(match start {
-        0 => "at the top:".into(),
-        _ => format!("after {}:", new[start - 1].trim_start()),
-    });
-    out.extend(gone.iter().map(|l| format!("- {l}")));
-    out.extend(came.iter().map(|l| format!("+ {l}")));
+    let anchor = |at: usize| match at {
+        0 => "at the top:".to_string(),
+        _ => format!("after {}:", new[at - 1].trim_start()),
+    };
+    if gone.len() == came.len() {
+        // Line for line, as a selection or a state moves: only the lines that differ.
+        let mut last = None;
+        for (i, (was, is)) in gone.iter().zip(came).enumerate() {
+            if was == is {
+                continue;
+            }
+            // The same element under another e-ref: the agent's ref would point elsewhere.
+            if bare(was) == bare(is) {
+                return None;
+            }
+            if last.is_none_or(|l| l + 1 != i) {
+                out.push(anchor(start + i));
+            }
+            out.push(format!("- {was}"));
+            out.push(format!("+ {is}"));
+            last = Some(i);
+        }
+    } else {
+        out.push(anchor(start));
+        out.extend(gone.iter().map(|l| format!("- {l}")));
+        out.extend(came.iter().map(|l| format!("+ {l}")));
+    }
     let out = out.join("\n");
     // Most of the tree changed: the whole tree is no longer and reads better.
     (out.len() < now.len()).then_some(out)
@@ -327,7 +348,12 @@ mod tests {
     fn after_an_action_only_the_lines_that_changed_come_back() {
         assert_eq!(
             changes(&files(0, false), &files(1, false)).unwrap(),
-            "Changed since the last read (other lines and their e-refs are as they were):\nafter [e2 list \"Files\"]:\n-     [e3 list item \"file-0.txt\" selected]\n-     [e4 list item \"file-1.txt\"]\n+     [e3 list item \"file-0.txt\"]\n+     [e4 list item \"file-1.txt\" selected]"
+            "Changed since the last read (other lines and their e-refs are as they were):\nafter [e2 list \"Files\"]:\n-     [e3 list item \"file-0.txt\" selected]\n+     [e3 list item \"file-0.txt\"]\n-     [e4 list item \"file-1.txt\"]\n+     [e4 list item \"file-1.txt\" selected]"
+        );
+        // Far apart: each changed line after its own line, the ones between left out.
+        assert_eq!(
+            changes(&files(0, false), &files(10, false)).unwrap(),
+            "Changed since the last read (other lines and their e-refs are as they were):\nafter [e2 list \"Files\"]:\n-     [e3 list item \"file-0.txt\" selected]\n+     [e3 list item \"file-0.txt\"]\nafter [e12 list item \"file-9.txt\"]:\n-     [e13 list item \"file-10.txt\"]\n+     [e13 list item \"file-10.txt\" selected]"
         );
         let same = files(0, false);
         assert_eq!(changes(&same, &same).unwrap(), "The tree did not change.");
