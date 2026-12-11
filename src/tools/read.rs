@@ -82,6 +82,7 @@ pub async fn window(window: f64, ctx: &Ctx, session: &mut Session) -> Result<Too
     let state: AppState = upstream::parse(&res.data, "get_app_state")?;
     // Refs from an earlier read stay valid only until this one replaced the server's tree.
     session.snapshot = None;
+    session.trees.remove(&key(window));
     let window_name = js::num(window);
     if let Some(problem) = state
         .window_error
@@ -124,14 +125,86 @@ pub async fn window(window: f64, ctx: &Ctx, session: &mut Session) -> Result<Too
             Vec::new(),
         ));
     }
-    Ok(text(
-        if state.accessibility_tree_truncated == Some(true) {
-            format!("{tree}\n(the tree was cut short: the window has more elements)")
-        } else {
-            tree
-        },
-        Vec::new(),
-    ))
+    let tree = if state.accessibility_tree_truncated == Some(true) {
+        format!("{tree}\n(the tree was cut short: the window has more elements)")
+    } else {
+        tree
+    };
+    session.trees.insert(key(window), tree.clone());
+    Ok(text(tree, Vec::new()))
+}
+
+/// The window's tree after an action: only what changed since the tree perch last sent
+/// for it, when that is all the agent needs, else the whole tree as `window` gives it.
+pub async fn window_after(
+    window: f64,
+    ctx: &Ctx,
+    session: &mut Session,
+) -> Result<ToolResult, String> {
+    let before = session.trees.remove(&key(window));
+    let res = self::window(window, ctx, session).await?;
+    let now = session.trees.get(&key(window));
+    match (before, now) {
+        (Some(before), Some(now)) if !res.is_error => Ok(match changes(&before, now) {
+            Some(changed) => text(changed, Vec::new()),
+            None => res,
+        }),
+        _ => Ok(res),
+    }
+}
+
+/// A line without its e-ref: `  [e14 button "Save"]` is `  [button "Save"]`.
+fn bare(line: &str) -> String {
+    let Some(at) = line.find("[e") else {
+        return line.to_string();
+    };
+    let rest = &line[at + 2..];
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 || !rest[digits..].starts_with(' ') {
+        return line.to_string();
+    }
+    format!("{}[{}", &line[..at], &rest[digits + 1..])
+}
+
+/// What changed from one tree to the next as one block, after the line it follows, when
+/// every line around it is the same with the same e-ref. `None` when the whole tree says
+/// it better: an unchanged line's e-ref moved, or the change is no shorter than the tree.
+fn changes(before: &str, now: &str) -> Option<String> {
+    if before == now {
+        return Some("The tree did not change.".into());
+    }
+    let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), now.lines().collect());
+    let same = |a: &str, b: &str| bare(a) == bare(b);
+    let mut start = 0;
+    while start < old.len() && start < new.len() && same(old[start], new[start]) {
+        start += 1;
+    }
+    let mut end = 0;
+    while end < old.len() - start
+        && end < new.len() - start
+        && same(old[old.len() - 1 - end], new[new.len() - 1 - end])
+    {
+        end += 1;
+    }
+    // An unchanged line with another e-ref: the agent's refs would point elsewhere.
+    let moved = (0..start).any(|i| old[i] != new[i])
+        || (1..=end).any(|i| old[old.len() - i] != new[new.len() - i]);
+    let (gone, came) = (&old[start..old.len() - end], &new[start..new.len() - end]);
+    if moved {
+        return None;
+    }
+    let mut out = vec![
+        "Changed since the last read (other lines and their e-refs are as they were):".to_string(),
+    ];
+    out.push(match start {
+        0 => "at the top:".into(),
+        _ => format!("after {}:", new[start - 1].trim_start()),
+    });
+    out.extend(gone.iter().map(|l| format!("- {l}")));
+    out.extend(came.iter().map(|l| format!("+ {l}")));
+    let out = out.join("\n");
+    // Most of the tree changed: the whole tree is no longer and reads better.
+    (out.len() < now.len()).then_some(out)
 }
 
 /// Takes a screenshot of a window (or the whole screen) and remembers its scale for clicks.
@@ -225,4 +298,47 @@ pub async fn status(ctx: &Ctx) -> Result<ToolResult, String> {
         ));
     }
     Ok(text(lines.join("\n"), Vec::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::changes;
+
+    /// A folder of 20 files, the first one selected; `extra` adds a 21st after the last.
+    fn files(selected: usize, extra: bool) -> String {
+        let mut lines = vec![
+            "[e1 window \"Files\"]".to_string(),
+            "  [e2 list \"Files\"]".to_string(),
+        ];
+        for i in 0..20 {
+            let on = if i == selected { " selected" } else { "" };
+            lines.push(format!("    [e{} list item \"file-{i}.txt\"{on}]", i + 3));
+        }
+        let mut next = 23;
+        if extra {
+            lines.push(format!("    [e{next} list item \"new.txt\"]"));
+            next += 1;
+        }
+        lines.push(format!("  [e{next} button \"Back\"]"));
+        lines.join("\n")
+    }
+
+    #[test]
+    fn after_an_action_only_the_lines_that_changed_come_back() {
+        assert_eq!(
+            changes(&files(0, false), &files(1, false)).unwrap(),
+            "Changed since the last read (other lines and their e-refs are as they were):\nafter [e2 list \"Files\"]:\n-     [e3 list item \"file-0.txt\" selected]\n-     [e4 list item \"file-1.txt\"]\n+     [e3 list item \"file-0.txt\"]\n+     [e4 list item \"file-1.txt\" selected]"
+        );
+        let same = files(0, false);
+        assert_eq!(changes(&same, &same).unwrap(), "The tree did not change.");
+    }
+
+    #[test]
+    fn the_whole_tree_comes_back_when_refs_moved_or_most_of_it_changed() {
+        // A file appeared and the Back button's e-ref moved: old refs would point elsewhere.
+        assert_eq!(changes(&files(0, false), &files(0, true)), None);
+        // Another folder: nearly every line is new.
+        let other = "[e1 window \"Files\"]\n  [e2 list \"Files\"]\n    [e3 list item \"x\"]";
+        assert_eq!(changes(&files(0, false), other), None);
+    }
 }

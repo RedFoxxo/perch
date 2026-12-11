@@ -47,6 +47,8 @@ pub struct Session {
     pub screenshots: HashMap<Option<u64>, Screenshot>,
     /// The windows perch last saw, to notice an id that was given to another app.
     pub windows: HashMap<u64, Window>,
+    /// Per window, the tree text perch last sent, to send only what an action changed.
+    pub trees: HashMap<u64, String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

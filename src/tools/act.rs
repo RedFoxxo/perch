@@ -16,7 +16,7 @@ pub const DESCRIPTION: &str = "Run steps in one window, in order; stops at the f
     Keys and typing stay in the background on Hyprland, Windows and macOS (some apps ignore them, macOS shortcuts too: check); elsewhere they focus the window. \
     Mouse steps ([x, y] clicks, right or double clicks, scroll, drag) need a focus step first, which shows the window to the user. \
     focused: true sends real keys (any layout and characters) to the window after a focus step; refused if the focus moved. \
-    then: tree (default after read_window), screenshot (raises the window except on Hyprland, Windows, macOS) or none.";
+    then: tree (default after read_window; only what changed), screenshot (raises the window except on Hyprland, Windows, macOS) or none.";
 
 // The tool description says what refs and points are, once; per-field descriptions would repeat it in every step.
 fn ref_schema() -> Value {
@@ -726,7 +726,7 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
                 text(report, Vec::new())
             });
         }
-        Then::Tree => read::window(window, ctx, session).await,
+        Then::Tree => read::window_after(window, ctx, session).await,
         Then::Screenshot => read::screenshot(Some(window), 1024.0, None, ctx, session).await,
     };
     let after = after.unwrap_or_else(|why| failure(format!("Could not show the result: {why}")));
