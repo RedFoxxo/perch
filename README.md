@@ -378,10 +378,14 @@ about 4,900 characters (~1,200 tokens).
 ## ⚠️ Limitations
 
 - **macOS, element refs:** the app numbers a window's elements anew every
-  time it looks at the window, and it looks after every step. An `eN` is sent
-  only while the window has the same elements as at its `read_window` (a
-  changed value is fine); otherwise the step is refused and asks for a new
-  `read_window`.
+  time it looks at the window, and it looks after every step. perch finds the
+  element an `eN` named in the new numbering by its line and its parents' (a
+  changed value is fine), and refuses the step, asking for a new
+  `read_window`, when it is gone or another element like it came or went.
+- **macOS, shorter trees:** lines leave out developer identifiers when the
+  element has a name, help that repeats the title, icons and grouping
+  elements without a name, and links' query strings
+  (`[Docs](example.com/a/b?…)`).
 - **macOS, background input:** element clicks press the element through
   Accessibility, and keys and typing are posted to the window's app, all
   without focusing it; some apps ignore posted keys, so the step says to check

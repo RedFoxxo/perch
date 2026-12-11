@@ -1,5 +1,5 @@
 //! A window's accessibility tree as compact text, one element per line, indented by
-//! nesting: `[e34 button "Open Parent"]`. Elements that are off screen, and unnamed
+//! nesting (one space a level for macOS, two elsewhere): `[e34 button "Open Parent"]`. Elements that are off screen, and unnamed
 //! containers, are left out; their children move up a level.
 
 use std::collections::HashMap;
@@ -53,6 +53,8 @@ fn quoted(s: &str) -> String {
 
 struct Walk<'a> {
     children: HashMap<Option<i64>, Vec<&'a TreeNode>>,
+    /// One level of nesting: two spaces, one for macOS's trees, which nest deeper.
+    indent: &'static str,
     lines: Vec<String>,
     hidden: usize,
 }
@@ -78,7 +80,7 @@ impl Walk<'_> {
                 || INTERACTIVE.contains(&node.role.as_str()));
         let mut next = depth;
         if shown {
-            let mut line = format!("{}[e{} ", "  ".repeat(depth), node.index);
+            let mut line = format!("{}[e{} ", self.indent.repeat(depth), node.index);
             match (&node.line, name) {
                 (Some(described), _) => line.push_str(described),
                 (None, Some(name)) => {
@@ -139,8 +141,14 @@ pub fn format_tree(nodes: &[TreeNode]) -> String {
         children.entry(parent).or_default().push(node);
     }
     let roots = children.get(&None).cloned().unwrap_or_default();
+    let indent = if nodes.iter().any(|n| n.line.is_some()) {
+        " "
+    } else {
+        "  "
+    };
     let mut walk = Walk {
         children,
+        indent,
         lines: Vec::new(),
         hidden: 0,
     };
@@ -201,7 +209,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             format_tree(&nodes),
-            "[e0 standard window Notes]\n  [e1 button Save disabled]\n  [e2 text field Title, Value: Shopping editable] \"milk\""
+            "[e0 standard window Notes]\n [e1 button Save disabled]\n [e2 text field Title, Value: Shopping editable] \"milk\""
         );
     }
 

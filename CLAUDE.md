@@ -68,7 +68,8 @@ src/
                 builds the command and its environment), starts it again after it exits
   macos.rs      the macOS backend: open-computer-use's macOS app as an MCP server (run as the app, so macOS
                 grants the app its permissions), answered in computer-use-linux's shapes. Its tree comes as
-                text lines, kept as element lines; e-refs are sent only while the window has the same elements.
+                text lines, kept as element lines, shortened; an e-ref follows its element through the app's
+                renumbering.
                 Compiled and tested everywhere
   windows.rs    the Windows backend: answers the same tool names in computer-use-linux's shapes over
                 open-computer-use's `op` command, one process per operation. Every request sets every gate
@@ -116,7 +117,10 @@ an answer or a request. Window ids are numbers (compositor addresses up to
 - macOS: every request runs with the global pointer and foreground input gates off
   (`gated()`); a plain element click is the `AXPress` action. The app numbers elements anew
   whenever it looks at a window, and it looks after every action and screenshot: an e-ref is
-  refused once the window's elements changed since its read (`shape()`). Pointer steps take
+  sent as the index its element has in the app's last look, found by its line up to its value
+  and its parents' (`look()`), and refused when it is gone or no longer the only one like it.
+  Lines lose what the agent needs not (`compact()`): identifiers of named elements, links'
+  query strings, unnamed icons and groups. Pointer steps take
   pixels of the app's own capture; the app drops it after each step, so perch looks again and
   refuses when the window changed size.
 - Window ids come back for new windows once a window closes: `act_window`

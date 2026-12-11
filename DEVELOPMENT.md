@@ -135,9 +135,8 @@ through `launch.sh` and expects `tools/list` to equal
 Asset names (`perch-linux-x64`, `perch-linux-arm64`, `perch-macos-x64`,
 `perch-macos-arm64`, `perch-windows-x64.exe`, plus `perch.mcpb` and
 `SHA256SUMS`) are a contract with `install.sh`, `install.ps1` and installers
-built on them: never rename them. Linux builds are static (musl). The macOS
-builds exist so one setup installs perch on every system; their tools answer
-that desktop control is not available yet.
+built on them: never rename them. Linux builds are static (musl). The bundle holds the Windows and Linux
+builds; macOS users install with `install.sh`.
 
 Version and name places: `Cargo.toml` (version, crate `perch-mcp`), the
 changelog heading and the tag. `server.json` and `mcpb/manifest.json` carry

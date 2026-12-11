@@ -4,8 +4,9 @@
 //! This file answers perch's tools in the shapes computer-use-linux uses, so the tools stay one.
 //!
 //! The app numbers a window's elements anew every time it looks at the window, and it looks
-//! after every action. An `eN` is sent only while the window still has the elements of the
-//! read it came from; otherwise it could reach another element than the agent saw.
+//! after every action. An `eN` is sent as the number the app gives its element now, found by
+//! its line and its parents'; when that is not certain, the step is refused rather than reach
+//! another element than the agent saw.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -43,7 +44,8 @@ const PRESS: &str = "AXPress";
 const TRAITS: [&str; 8] = [
     "selected", "expanded", "disabled", "settable", "string", "boolean", "float", "integer",
 ];
-const CHANGED: &str = "changed since read_window (an earlier step or screenshot changed it), so its e-refs may point elsewhere now: read_window again.";
+const CLOSED_NOTE: &str = "the window closed";
+const GONE: &str = "is no longer there, or no longer the only one like it, since";
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct Permissions {
@@ -108,6 +110,115 @@ pub fn split_line(body: &str) -> Line<'_> {
     }
 }
 
+/// What can follow an element's `ID:` in the app's line, in the app's order.
+const AFTER_ID: [&str; 3] = [", Value: ", ", Placeholder: ", " Frame: "];
+/// Unnamed elements of these roles only group others: left out, their children move up.
+const GROUPS: [&str; 5] = [
+    "container",
+    "group",
+    "split group",
+    "tab group",
+    "layout area",
+];
+
+/// A line without its developer identifier (`ID: SidebarButton`), when that is one word and
+/// the element has another name; the line as it was otherwise. The app writes some values
+/// bare after the identifier, so an identifier is cut only where its end is certain.
+fn without_id(shown: &str) -> (String, bool) {
+    for (at, _) in shown.match_indices(" ID: ") {
+        let rest = &shown[at + " ID: ".len()..];
+        let end = AFTER_ID
+            .iter()
+            .filter_map(|after| rest.find(after))
+            .min()
+            .unwrap_or(rest.len());
+        let id = &rest[..end];
+        if id.is_empty() || id.contains(' ') {
+            continue;
+        }
+        let before = &shown[..at];
+        let after = &rest[end..];
+        // The role text is lower case ("close button"); a title, Description or Help is not.
+        let named = before.chars().any(char::is_uppercase) || !after.is_empty();
+        return (format!("{before}{after}"), named);
+    }
+    (shown.to_string(), false)
+}
+
+/// The most of a link's path shown.
+const MAX_PATH: usize = 60;
+
+/// Links as the app writes them, `[Docs](https://example.com/a/b?session=…)`, and a web
+/// page's `URL: https://…`, with the place they lead and without the rest:
+/// `[Docs](example.com/a/b?…)`. The agent presses a link by
+/// its e-ref; its query string is mostly a page's tracking and costs the most of a web page.
+fn short_links(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    loop {
+        let link = rest.find("](http").map(|at| (at + 2, true));
+        let page = rest
+            .find(", URL: http")
+            .map(|at| (at + ", URL: ".len(), false));
+        let Some((start, in_link)) = [link, page].into_iter().flatten().min() else {
+            break;
+        };
+        // A link's address ends at a `)` that ends the line or a segment (an address can hold
+        // `(…)`); a web page's at the next space.
+        let end = if in_link {
+            rest[start..]
+                .match_indices(')')
+                .map(|(i, _)| start + i)
+                .find(|&i| matches!(rest.as_bytes().get(i + 1), None | Some(b',' | b' ' | b']')))
+        } else {
+            Some(rest[start..].find(' ').map_or(rest.len(), |i| start + i))
+        };
+        let Some(end) = end else { break };
+        let url = &rest[start..end];
+        let url = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))
+            .unwrap_or(url);
+        let url = url.strip_prefix("www.").unwrap_or(url);
+        let cut = url.find(['?', '#']).unwrap_or(url.len());
+        let mut place = js::slice_units(&url[..cut], MAX_PATH).to_string();
+        if place.len() < cut {
+            place.push('…');
+        } else if cut < url.len() {
+            place.push_str(&url[cut..cut + 1]);
+            place.push('…');
+        }
+        out.push_str(&rest[..start]);
+        out.push_str(&place);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The line as shown: without an identifier the element does not need, with links short,
+/// and without a Help that repeats its title (`button new tab Help: New Tab`).
+fn compact(shown: &str) -> String {
+    let shown = &short_links(shown);
+    let (without, named) = without_id(shown);
+    let mut line = if named { without } else { shown.to_string() };
+    if let Some(at) = line.find(" Help: ") {
+        let help = &line[at + " Help: ".len()..];
+        let end = [", URL: ", " ID: ", ", Value: ", ", Placeholder: "]
+            .iter()
+            .filter_map(|after| help.find(after))
+            .min()
+            .unwrap_or(help.len());
+        let repeated = line[..at]
+            .to_lowercase()
+            .ends_with(&format!(" {}", help[..end].to_lowercase()));
+        if repeated {
+            line.replace_range(at..at + " Help: ".len() + end, "");
+        }
+    }
+    line
+}
+
 /// The index and the rest of an element line, or `None` for a line of extra text (a row's).
 fn indexed(line: &str) -> Option<(i64, &str)> {
     let digits = line.bytes().take_while(u8::is_ascii_digit).count();
@@ -123,6 +234,7 @@ fn indexed(line: &str) -> Option<(i64, &str)> {
 /// Nesting comes from the tabs; a line without an index is text of the element above it.
 pub fn tree_of(lines: &[&str]) -> Vec<Value> {
     let mut nodes: Vec<Value> = Vec::new();
+    let mut hide: Vec<Option<bool>> = Vec::new();
     let mut parents: Vec<i64> = Vec::new();
     for raw in lines {
         let depth = raw.bytes().take_while(|b| *b == b'\t').count();
@@ -162,39 +274,102 @@ pub fn tree_of(lines: &[&str]) -> Vec<Value> {
                 states.push(state);
             }
         }
+        // An unnamed icon or grouping says nothing the elements around it don't.
+        let bare = without_id(&shown).0;
+        let unnamed = actions.is_empty() && traits.iter().all(|t| *t == "disabled");
+        let hidden = if !unnamed {
+            None
+        } else if bare == "image" {
+            Some(false)
+        } else if GROUPS.contains(&bare.as_str()) {
+            Some(true)
+        } else {
+            None
+        };
         // Pressing comes first: a plain click on an element presses it in the background.
         let actions: Vec<&str> = std::iter::once("press").chain(actions).collect();
+        let line = compact(&shown);
         nodes.push(json!({
             "index": index,
             "parent_index": parent,
             "role": "",
-            "line": shown,
+            "line": line,
             "states": states,
             "actions": actions,
         }));
+        hide.push(hidden);
+    }
+    // Left out: an unnamed icon without children, and an unnamed group.
+    let parents: std::collections::HashSet<i64> = nodes
+        .iter()
+        .filter_map(|n| n["parent_index"].as_i64())
+        .collect();
+    for (node, hidden) in nodes.iter_mut().zip(hide) {
+        let has_children = node["index"].as_i64().is_some_and(|i| parents.contains(&i));
+        // An unnamed group is left out with or without children; an icon only without.
+        let left_out = match hidden {
+            Some(true) => true,
+            Some(false) => !has_children,
+            None => false,
+        };
+        if left_out && node.get("text").is_none() {
+            node["line"] = Value::Null;
+        }
     }
     nodes
 }
 
-/// What has to stay the same for an `eN` to name the same element: each element's place and
-/// index, and its line up to its value (typing changes the value, not the element).
-fn shape(lines: &[&str]) -> Vec<String> {
-    lines
-        .iter()
-        .filter_map(|raw| {
-            let depth = raw.bytes().take_while(|b| *b == b'\t').count();
-            let (index, body) = indexed(&raw[depth..])?;
-            let line = split_line(body);
-            let mut kept = line.shown.as_str();
-            if line.traits.contains(&"settable") {
-                // A settable element's value can follow its role without a label.
-                kept = &body[..body.find(" (").unwrap_or(body.len())];
-            } else if let Some(at) = kept.find(" Value: ") {
-                kept = kept[..at].trim_end_matches(',');
-            }
-            Some(format!("{depth} {index} {kept}"))
-        })
-        .collect()
+/// What names an element across looks, as the app renumbers them: its line up to its value
+/// (typing changes the value, not the element), and its parent's key.
+fn kept(body: &str) -> String {
+    let line = split_line(body);
+    if line.traits.contains(&"settable") {
+        // A settable element's value can follow its role without a label.
+        return body[..body.find(" (").unwrap_or(body.len())].to_string();
+    }
+    // A link's query string can change while the link stays (a page's tracking).
+    let shown = short_links(&line.shown);
+    match shown.find(" Value: ") {
+        Some(at) => shown[..at].trim_end_matches(',').to_string(),
+        None => shown,
+    }
+}
+
+/// One look at a window: each element's identity (its key, and its place among the elements
+/// with that key) and the app's index for it, and how many elements share each key.
+#[derive(Default)]
+struct Look {
+    index: HashMap<(u64, usize), i64>,
+    identity: HashMap<i64, (u64, usize)>,
+    count: HashMap<u64, usize>,
+}
+
+fn look(lines: &[&str]) -> Look {
+    use std::hash::{Hash, Hasher};
+    let mut look = Look::default();
+    let mut parents: Vec<u64> = Vec::new();
+    for raw in lines {
+        let depth = raw.bytes().take_while(|b| *b == b'\t').count();
+        let Some((index, body)) = indexed(&raw[depth..]) else {
+            continue;
+        };
+        parents.truncate(depth);
+        let parent = depth
+            .checked_sub(1)
+            .and_then(|above| parents.get(above))
+            .copied()
+            .unwrap_or(0);
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (parent, kept(body)).hash(&mut hasher);
+        let key = hasher.finish();
+        let count = look.count.entry(key).or_default();
+        let place = *count;
+        *count += 1;
+        look.index.insert((key, place), index);
+        look.identity.insert(index, (key, place));
+        parents.push(key);
+    }
+    look
 }
 
 /// The tree lines of an answer: `get_window_state` gives them in JSON, actions as text after
@@ -235,11 +410,12 @@ struct WindowState {
     screenshots: Vec<Shot>,
 }
 
+/// The last read_window: its window, what the app showed then, and its last look since.
 struct Read {
     id: String,
     window: u64,
-    shape: Vec<String>,
-    changed: bool,
+    read: Look,
+    now: Option<Look>,
 }
 
 /// A window's last screenshot: its size in points and pixels, and whether the app still holds
@@ -317,17 +493,17 @@ impl Mac {
         Ok(Ok(result))
     }
 
-    /// The app looked at `window` again: the last read's refs stay good only if its elements are the same.
+    /// The app looked at `window` again, and numbered its elements anew.
     fn looked(&self, window: f64, lines: &[&str]) {
         let mut state = self.state();
         if let Some(read) = state.read.as_mut().filter(|r| r.window == key(window)) {
-            if read.shape != shape(lines) {
-                read.changed = true;
-            }
+            read.now = Some(look(lines));
         }
     }
 
-    /// The index of an e-ref of the last read, as the app takes it.
+    /// The app's index now for an e-ref of the last read: the same element in the app's last
+    /// look, found by its line and its parents'. Refused when it is gone, or when elements
+    /// like it came or went, so that it could be another one.
     fn element(&self, args: &Value) -> Early<String> {
         let state = self.state();
         let index = &args["element_index"];
@@ -337,13 +513,25 @@ impl Mac {
             .as_ref()
             .filter(|r| args["snapshot_id"].as_str() == Some(&r.id))
             .filter(|r| Some(r.window) == args["window_id"].as_f64().map(key));
-        match (read, index.as_i64()) {
-            (Some(read), _) if read.changed => Err(failed(format!("window {name} {CHANGED}"))),
-            (Some(_), Some(index)) => Ok(index.to_string()),
-            _ => Err(failed(format!(
+        let (Some(read), Some(index)) = (read, index.as_i64()) else {
+            return Err(failed(format!(
                 "e{index} is not in the last read of this window; read_window again."
-            ))),
-        }
+            )));
+        };
+        let Some(now) = &read.now else {
+            return Ok(index.to_string());
+        };
+        read.read
+            .identity
+            .get(&index)
+            .filter(|(key, _)| read.read.count.get(key) == now.count.get(key))
+            .and_then(|identity| now.index.get(identity))
+            .map(i64::to_string)
+            .ok_or_else(|| {
+                failed(format!(
+                    "e{index} {GONE} window {name} changed: read_window again."
+                ))
+            })
     }
 
     /// An action on a window, then what the app saw after it.
@@ -354,10 +542,31 @@ impl Mac {
         mut args: Value,
         note: Option<&str>,
     ) -> Result<BackendResult, String> {
+        // The app looks at the window again after an action, and fails when the window is gone:
+        // known open just before, a window gone after the step was closed by it, which worked.
+        let open = match self.is_open(window).await? {
+            Ok(open) => open,
+            Err(refused) => return Ok(refused),
+        };
+        if !open {
+            return Ok(failed(format!(
+                "window {} is no longer open; read_windows again.",
+                js::num(window)
+            )));
+        }
         args["window"] = window_arg(window);
         let result = match self.ask(tool, args).await? {
             Ok(result) => result,
-            Err(refused) => return Ok(refused),
+            // The app looks at the window after acting and fails when it is gone, in more than
+            // one wording: open just before and gone now means this step closed it, which worked.
+            Err(refused) => {
+                if matches!(self.is_open(window).await?, Ok(false)) {
+                    self.state().shots.remove(&key(window));
+                    let notes: Vec<&str> = note.into_iter().chain([CLOSED_NOTE]).collect();
+                    return Ok(done(json!({}), Some(notes.join("; "))));
+                }
+                return Ok(refused);
+            }
         };
         if let Some(taken) = self.state().shots.get_mut(&key(window)) {
             taken.held = false;
@@ -365,6 +574,18 @@ impl Mac {
         let (text, _) = parts(&result);
         self.looked(window, &tree_lines(&text));
         Ok(done(json!({}), note.map(String::from)))
+    }
+
+    /// Whether the app lists `window` as open now.
+    async fn is_open(&self, window: f64) -> Result<Early<bool>, String> {
+        let result = match self.ask("list_windows", json!({})).await? {
+            Ok(result) => result,
+            Err(refused) => return Ok(Err(refused)),
+        };
+        let listed: Vec<WindowRef> = serde_json::from_str(&parts(&result).0).map_err(|e| {
+            format!("perch did not understand open-computer-use's window list: {e}")
+        })?;
+        Ok(Ok(listed.iter().any(|w| key(w.id) == key(window))))
     }
 
     /// Pointer input takes pixels of the window's last screenshot, which the app must still
@@ -565,8 +786,8 @@ impl Mac {
                 state.read = Some(Read {
                     id: snapshot_id.clone(),
                     window: key(window),
-                    shape: shape(&lines),
-                    changed: false,
+                    read: look(&lines),
+                    now: None,
                 });
                 Ok(done(
                     json!({
@@ -846,28 +1067,100 @@ mod tests {
             serde_json::from_value(Value::Array(tree_of(&lines))).unwrap();
         assert_eq!(
             crate::tree::format_tree(&nodes),
-            "[e0 standard window Notes]\n  [e1 button Save disabled]\n  [e2 text entry area milk editable]\n  [e3 row Fruit] \"Apples\"\n    [e4 button Delete]"
+            "[e0 standard window Notes]\n [e1 button Save disabled]\n [e2 text entry area milk editable]\n [e3 row Fruit] \"Apples\"\n  [e4 button Delete]"
         );
         assert_eq!(nodes[4].parent_index, Some(3));
         assert_eq!(nodes[4].actions.as_deref().unwrap(), ["press", "Raise"]);
     }
 
     #[test]
-    fn a_typed_value_keeps_the_shape_but_another_element_does_not() {
-        let before = [
+    fn a_typed_value_or_a_new_neighbour_keeps_an_element_but_a_new_title_does_not() {
+        let before = look(&[
             "0 window",
             "\t1 text field (settable, string) Name, Value: a",
-        ];
-        let typed = [
+            "\t2 slider Volume, Value: 3",
+        ]);
+        let after = look(&[
             "0 window",
-            "\t1 text field (settable, string) Name, Value: ab",
+            "\t1 button Back",
+            "\t2 text field (settable, string) Name, Value: ab",
+            "\t3 slider Volume, Value: 4",
+        ]);
+        for (then, now) in [(1, 2), (2, 3)] {
+            assert_eq!(after.index.get(&before.identity[&then]), Some(&now));
+        }
+        let renamed = look(&[
+            "0 window",
+            "\t1 text field (settable, string) Name",
+            "\t2 slider Pan, Value: 3",
+        ]);
+        assert_eq!(renamed.index.get(&before.identity[&2]), None);
+    }
+
+    #[test]
+    fn shows_where_a_link_leads_without_its_query() {
+        assert_eq!(
+            short_links("link [AI Mode](https://www.google.com/search?q=rust&sxsrf=AKL5y) Help: x"),
+            "link [AI Mode](google.com/search?…) Help: x"
+        );
+        assert_eq!(
+            short_links(
+                "link [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)), Value: 1"
+            ),
+            "link [Rust](en.wikipedia.org/wiki/Rust_(programming_language)), Value: 1"
+        );
+        assert_eq!(
+            short_links(
+                "link [a](http://x.org/#top) and [b](https://y.org/1234567890/1234567890/1234567890/1234567890/1234567890/1234567890/more)"
+            ),
+            "link [a](x.org/#…) and [b](y.org/1234567890/1234567890/1234567890/1234567890/1234567890…)"
+        );
+        assert_eq!(
+            short_links("HTML content Results, URL: https://www.google.com/search?q=a ID: web"),
+            "HTML content Results, URL: google.com/search?… ID: web"
+        );
+        // Text that only looks like a link stays.
+        assert_eq!(
+            short_links("text see [x](https://broken"),
+            "text see [x](https://broken"
+        );
+    }
+
+    #[test]
+    fn leaves_out_identifiers_icons_and_groups_the_agent_needs_not() {
+        let lines = [
+            "0 standard window Start Page ID: SafariWindow?IsSecure=false",
+            "\t1 container ID: BackForwardSegmentedControl",
+            "\t\t2 button Go back Help: Show the previous page ID: BackButton",
+            "\t\t3 button ID: ShareButton",
+            "\t\t11 container (disabled)",
+            "\t4 button (disabled) Apple ID: linkItem",
+            "\t\t5 image ID: StartPageTouchIconViewItem._iconView",
+            "\t6 button new tab Help: New Tab ID: NewTabButton",
+            "\t7 text entry area ID: First Text View some text",
+            "\t8 text field (settable) Description: smart search field ID: SEARCH_FIELD, Placeholder: Search",
+            "\t9 image Logo",
+            "\t10 close button",
         ];
-        let other = ["0 window", "\t1 button OK"];
-        assert_eq!(shape(&before), shape(&typed));
-        assert_ne!(shape(&before), shape(&other));
-        let label = ["0 window", "\t1 slider Volume, Value: 3"];
-        let moved = ["0 window", "\t1 slider Volume, Value: 4"];
-        assert_eq!(shape(&label), shape(&moved));
+        let nodes: Vec<crate::upstream::TreeNode> =
+            serde_json::from_value(Value::Array(tree_of(&lines))).unwrap();
+        assert_eq!(
+            crate::tree::format_tree(&nodes),
+            [
+                "[e0 standard window Start Page]",
+                // The group is left out and its buttons move up; an unnamed button keeps its identifier.
+                " [e2 button Go back Help: Show the previous page]",
+                " [e3 button ID: ShareButton]",
+                " [e4 button Apple disabled]",
+                " [e6 button new tab]",
+                // An identifier of several words could run into a bare value: kept whole.
+                " [e7 text entry area ID: First Text View some text]",
+                " [e8 text field Description: smart search field, Placeholder: Search editable]",
+                " [e9 image Logo]",
+                " [e10 close button]",
+            ]
+            .join("\n")
+        );
     }
 
     /// Answers each tool from a queue and records the calls.
@@ -893,6 +1186,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .iter()
+                .filter(|(tool, _)| tool != "list_windows")
                 .map(|(tool, args)| format!("{tool} {args}"))
                 .collect()
         }
@@ -906,7 +1200,11 @@ mod tests {
                 .lock()
                 .unwrap()
                 .get_mut(tool)
-                .and_then(VecDeque::pop_front);
+                .and_then(VecDeque::pop_front)
+                // Window 7 is open unless a test says otherwise.
+                .or_else(|| {
+                    (tool == "list_windows").then(|| text(r#"[{ "app": "Notes", "id": 7 }]"#))
+                });
             Box::pin(async move { answer.ok_or_else(|| format!("no answer for {tool}")) })
         }
 
@@ -955,7 +1253,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn presses_in_the_background_and_refuses_refs_once_the_window_changed() {
+    async fn presses_in_the_background_and_follows_an_element_the_app_renumbered() {
         let fake = Arc::new(Fake::default());
         let mac = mac(&fake);
         fake.answer("get_window_state", state(TREE));
@@ -964,18 +1262,23 @@ mod tests {
             .await
             .unwrap();
         let id = read.data["snapshot_id"].clone();
-        // Typing changes the field's value, not the elements: e2 still names the field.
-        let typed = "App=com.apple.Notes (pid 1)\nWindow: \"Notes\", App: Notes.\n0 standard window Notes\n\t1 button Save\n\t2 text field (settable, string) Title, Value: x\n\nThe focused UI element is text field.";
+        // Typing opens a list of suggestions above the field: the app numbers the field 3 now.
+        let typed = "App=com.apple.Notes (pid 1)\nWindow: \"Notes\", App: Notes.\n0 standard window Notes\n\t1 list Suggestions\n\t2 button Save\n\t3 text field (settable, string) Title, Value: x\n\nThe focused UI element is text field.";
         fake.answer("set_value", text(typed));
-        let set = mac
-            .call(
-                "set_value",
-                json!({ "window_id": 7, "snapshot_id": id, "element_index": 2, "value": "x" }),
-            )
-            .await
-            .unwrap();
-        assert!(set.ok, "{}", set.message);
-        // Pressing opens a sheet: the elements change, and the next e-ref is refused before anything is sent.
+        fake.answer("perform_secondary_action", text(typed));
+        for step in [
+            json!({ "window_id": 7, "snapshot_id": id, "element_index": 2, "value": "x" }),
+            json!({ "window_id": 7, "snapshot_id": id, "element_index": 2, "action": "AXConfirm" }),
+        ] {
+            let tool = if step.get("value").is_some() {
+                "set_value"
+            } else {
+                "perform_action"
+            };
+            let r = mac.call(tool, step).await.unwrap();
+            assert!(r.ok, "{}", r.message);
+        }
+        // Pressing Save opens a sheet: the field is gone, and its e-ref is refused before anything is sent.
         let sheet = "App=com.apple.Notes (pid 1)\nWindow: \"Notes\", App: Notes.\n0 standard window Notes\n\t1 sheet\n\t\t2 button Delete";
         fake.answer("perform_secondary_action", text(sheet));
         let press = mac
@@ -985,28 +1288,64 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(press.ok);
+        assert!(press.ok, "{}", press.message);
         let again = mac
             .call(
-                "perform_action",
-                json!({ "window_id": 7, "snapshot_id": id, "element_index": 2 }),
+                "set_value",
+                json!({ "window_id": 7, "snapshot_id": id, "element_index": 2, "value": "y" }),
             )
             .await
             .unwrap();
-        assert!(!again.ok);
-        assert!(
-            again.message.contains("read_window again"),
-            "{}",
-            again.message
+        assert_eq!(
+            again.message,
+            "e2 is no longer there, or no longer the only one like it, since window 7 changed: read_window again."
         );
         assert_eq!(
             fake.calls(),
             [
                 r#"get_window_state {"include_screenshot":false,"include_text":true,"window":{"id":7}}"#,
                 r#"set_value {"element_index":"2","value":"x","window":{"id":7}}"#,
-                r#"perform_secondary_action {"action":"AXPress","element_index":"1","window":{"id":7}}"#,
+                r#"perform_secondary_action {"action":"AXConfirm","element_index":"3","window":{"id":7}}"#,
+                r#"perform_secondary_action {"action":"AXPress","element_index":"2","window":{"id":7}}"#,
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn refuses_an_element_once_another_like_it_came() {
+        let fake = Arc::new(Fake::default());
+        let mac = mac(&fake);
+        let rows = "0 window\n\t1 row Milk\n\t\t2 button Delete\n\t3 row Milk\n\t\t4 button Delete";
+        fake.answer("get_window_state", state(rows));
+        let read = mac
+            .call("get_app_state", json!({ "window_id": 7 }))
+            .await
+            .unwrap();
+        let id = read.data["snapshot_id"].clone();
+        let added = "App=x\nWindow: \"w\"\n0 window\n\t1 row Milk\n\t\t2 button Delete\n\t3 row Milk\n\t\t4 button Delete\n\t5 row Milk\n\t\t6 button Delete";
+        fake.answer("perform_secondary_action", text(added));
+        let press = mac
+            .call(
+                "perform_action",
+                json!({ "window_id": 7, "snapshot_id": id, "element_index": 0 }),
+            )
+            .await
+            .unwrap();
+        assert!(press.ok);
+        // Which "Delete" was the second one is no longer certain: refused.
+        let delete = mac
+            .call(
+                "perform_action",
+                json!({ "window_id": 7, "snapshot_id": id, "element_index": 4 }),
+            )
+            .await
+            .unwrap();
+        assert!(
+            delete.message.starts_with("e4 is no longer there"),
+            "{}",
+            delete.message
+        );
+        assert_eq!(fake.calls().len(), 2);
     }
 
     #[tokio::test]
@@ -1089,6 +1428,45 @@ mod tests {
             clicks[1],
             r#"click {"click_count":1,"mouse_button":"right","window":{"id":7},"x":20,"y":4}"#
         );
+    }
+
+    #[tokio::test]
+    async fn a_press_that_closes_the_window_worked_but_a_window_gone_before_is_refused() {
+        let fake = Arc::new(Fake::default());
+        let mac = mac(&fake);
+        fake.answer("get_window_state", state(TREE));
+        let read = mac
+            .call("get_app_state", json!({ "window_id": 7 }))
+            .await
+            .unwrap();
+        let id = read.data["snapshot_id"].clone();
+        fake.answer("list_windows", text(r#"[{ "app": "Notes", "id": 7 }]"#));
+        fake.answer(
+            "perform_secondary_action",
+            json!({ "isError": true, "content": [{ "type": "text", "text": "Apple event error -10005: cgWindowNotFound" }] }),
+        );
+        fake.answer("list_windows", text("[]"));
+        let close = mac
+            .call(
+                "perform_action",
+                json!({ "window_id": 7, "snapshot_id": id, "element_index": 1 }),
+            )
+            .await
+            .unwrap();
+        assert!(close.ok, "{}", close.message);
+        assert_eq!(close.note.as_deref(), Some(CLOSED_NOTE));
+        // Now it is gone: the next step is refused before anything is sent.
+        fake.answer("list_windows", text("[]"));
+
+        let after = mac
+            .call("type_text", json!({ "window_id": 7, "text": "x" }))
+            .await
+            .unwrap();
+        assert_eq!(
+            after.message,
+            "window 7 is no longer open; read_windows again."
+        );
+        assert!(!fake.calls().iter().any(|c| c.starts_with("type_text")));
     }
 
     #[tokio::test]

@@ -11,6 +11,15 @@ server handshake.
   and kept whole as the signed app macOS grants its permissions to. The five
   tools work as on the other systems; element clicks, keys and typing go to
   the window's app in the background.
+- **macOS trees are about half as long:** developer identifiers of named
+  elements, help repeating a title, unnamed icons and groups, and links'
+  query strings are left out, and a level is indented by one space (Safari's
+  start page: 5,831 → 2,754 characters; a Google results page: 19,118 →
+  10,232).
+- **macOS e-refs follow their element** when the app renumbers a window
+  after a step (a suggestion list opening, a row added): the step goes on,
+  where it was refused before. It is still refused when the element is gone
+  or another like it came or went.
 - The tool descriptions name macOS where keys, typing and window
   screenshots stay in the background.
 - **`perch doctor` and `perch fix` on macOS** report the app's Accessibility
