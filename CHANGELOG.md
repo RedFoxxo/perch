@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## 2.2.1 — 2026-12-11
+
+- **Linux: computer-use-linux 0.7.68** (was 0.7.53), downloaded and checked
+  on first use as before.
+- **Failures in perch's words.** When the desktop program refuses or fails a
+  step, the reason names e-refs, windows and `read_window` instead of its own
+  `element_index`, `window_id` and `get_app_state`, so the agent knows how to
+  recover. The reason is otherwise kept whole.
+
 ## 2.2.0 — 2026-12-11
 
 - **macOS.** perch drives open-computer-use's macOS app (1.3.0, the version
