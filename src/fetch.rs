@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// The version perch is measured against; `DEVELOPMENT.md` says how to move to a new one.
-pub const COMPUTER_USE_LINUX: &str = "0.7.68";
+pub const COMPUTER_USE_LINUX: &str = "0.7.72";
 pub const OPEN_COMPUTER_USE: &str = "1.3.0";
 
 /// A release file: its name there and its SHA-256.
@@ -18,30 +18,30 @@ type Asset = (&'static str, &'static str);
 const LINUX_ASSETS: [Asset; 3] = [
     (
         "computer-use-linux-aarch64-unknown-linux-gnu",
-        "aca5689cb585ce5945eda433656c862ce484fc89318e5da845b23aecead9a9a5",
+        "f12341cd7811597e80a63235a236552b2c9d641b937d38bd2ee3a1e0fb33d32a",
     ),
     (
         "computer-use-linux-cosmic-aarch64-unknown-linux-gnu",
-        "14b783463b10e3167b669259792c54d3531610fd913cae090cde30ac90c51651",
+        "7b0b7d38287555c8874d59ec33a5748e79c70a2c3c3ab0a3aa2c82f956933635",
     ),
     (
         "computer-use-linux-indicator-aarch64-unknown-linux-gnu",
-        "7a5fae1b3207cce0f9909106b3255a14788c8bbda2211baee662953ecabfaac3",
+        "ac22d72d39f4ec14a6bd8f39543fce2bd2493c20be74e86189c582b01718da8a",
     ),
 ];
 #[cfg(not(target_arch = "aarch64"))]
 const LINUX_ASSETS: [Asset; 3] = [
     (
         "computer-use-linux-x86_64-unknown-linux-gnu",
-        "133535be00516a8ed22dcbc552acc0958167a298d0ac6bed598dfee0e513895d",
+        "282074f6f81ca77d4bc19516503a33d31baf269699e1703faa5f667163591b94",
     ),
     (
         "computer-use-linux-cosmic-x86_64-unknown-linux-gnu",
-        "01e67ad2d3342ffd582238ebdad0d3fc740ea72d9f61dad0d9282a1bad12c326",
+        "24fd7874a4274066a065ea61a3bf3851cbefc68f7128ec48362748b073e2be04",
     ),
     (
         "computer-use-linux-indicator-x86_64-unknown-linux-gnu",
-        "cb617542c53c576fd0d060006c6075da616b5a423f3dc8163b76a7239dd19936",
+        "2336dbcd4c1e0d33988e83104b6578285fe5e409bd4252b5aa8aef09fdd260c8",
     ),
 ];
 
@@ -172,7 +172,7 @@ pub async fn computer_use_linux() -> Result<LinuxPrograms, String> {
         return Ok(programs);
     }
     eprintln!(
-        "perch: downloading computer-use-linux {COMPUTER_USE_LINUX} to {} (17 MB, once)",
+        "perch: downloading computer-use-linux {COMPUTER_USE_LINUX} to {} (19 MB, once)",
         dir.display()
     );
     let base = format!(

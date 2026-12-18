@@ -4,6 +4,19 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## Unreleased
+
+- **MCP 2026-07-28.** Clients of the new stateless revision work: they skip
+  the handshake, name their version in each request's `_meta`, and can ask
+  `server/discover` what the server supports. Clients of 2025-11-25 and
+  earlier keep the `initialize` handshake as before. The server no longer
+  claims `tools.listChanged`, which it never sent.
+- **computer-use-linux 0.7.72** (was 0.7.68): COSMIC key chords, windows
+  matched by reverse-DNS app ids, and repeated pointer moves through uinput
+  work as expected. On GNOME, the window-targeting Shell extension now answers
+  only computer-use-linux's own programs: run `perch setup-window-targeting`
+  again and log out and in to install it.
+
 ## 2.3.0 — 2026-12-11
 
 - **After an action, only what changed.** `act_window`'s tree (the default
