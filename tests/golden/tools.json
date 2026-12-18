@@ -1,190 +1,179 @@
 [
   {
-    "name": "read_windows",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
     "description": "List the open windows, one per line: id, app, title, focused, workspace. Call it first: read_window, read_screenshot and act_window take the id. For what a window shows, use read_window.",
     "inputSchema": {
-      "type": "object",
-      "properties": {}
+      "properties": {},
+      "type": "object"
     },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "openWorldHint": true
-    }
+    "name": "read_windows"
   },
   {
-    "name": "read_window",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
     "description": "A window's buttons, fields and text as compact lines, e.g. [e34 button \"Save\" disabled]. Act on them with act_window using the e-refs; a new read_window (of any window) replaces them.",
     "inputSchema": {
-      "type": "object",
       "properties": {
         "window": {
-          "type": "number",
-          "description": "Window id from read_windows"
+          "type": "number"
         }
       },
       "required": [
         "window"
-      ]
+      ],
+      "type": "object"
     },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "openWorldHint": true
-    }
+    "name": "read_window"
   },
   {
-    "name": "read_screenshot",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
     "description": "Picture of one window (or the whole screen without window), longest side max_edge px. A window is captured in the background on Hyprland, Windows and macOS; elsewhere it comes to the front. Costs image tokens: prefer read_window. With file, saves a PNG there instead.",
     "inputSchema": {
-      "type": "object",
       "properties": {
-        "window": {
-          "type": "number",
-          "description": "Window id from read_windows"
-        },
-        "max_edge": {
-          "default": 1024,
-          "type": "integer",
-          "minimum": 200,
-          "maximum": 1920
-        },
         "file": {
           "description": "New absolute path ending in .png",
           "type": "string"
+        },
+        "max_edge": {
+          "default": 1024,
+          "maximum": 1920,
+          "minimum": 200,
+          "type": "integer"
+        },
+        "window": {
+          "type": "number"
         }
-      }
+      },
+      "type": "object"
     },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": true
-    }
+    "name": "read_screenshot"
   },
   {
-    "name": "read_status",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
     "description": "Whether desktop control works here: accessibility, input, windows, and what blocks it.",
     "inputSchema": {
-      "type": "object",
-      "properties": {}
+      "properties": {},
+      "type": "object"
     },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "openWorldHint": true
-    }
+    "name": "read_status"
   },
   {
-    "name": "act_window",
-    "description": "Run steps in one window, in order; stops at the first that fails. Targets: e-refs from read_window, or [x, y] pixels of this window's last read_screenshot (drag: of a whole-screen read_screenshot; Windows, macOS: of the window's). Element clicks, set and action don't bring the window to the front (Windows: classic controls may, and the step says so). Keys and typing stay in the background on Hyprland, Windows and macOS (some apps ignore them, macOS shortcuts too: check); elsewhere they focus the window. Mouse steps ([x, y] clicks, right or double clicks, scroll, drag) need a focus step first, which shows the window to the user. focused: true sends real keys (any layout and characters) to the window after a focus step; refused if the focus moved. then: tree (default after read_window; only what changed), screenshot (raises the window except on Hyprland, Windows, macOS) or none.",
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Run steps in one window, in order; stops at the first that fails. Targets: e-refs from read_window, or [x, y] pixels of this window's last read_screenshot (drag: of a whole-screen read_screenshot; Windows, macOS: of the window's). Element clicks, set and action don't bring the window to the front (Windows: classic controls may, and the step says so). Keys and typing stay in the background on Hyprland, Windows and macOS (some apps ignore them, macOS shortcuts too: check); elsewhere they focus the window. Mouse steps ([x, y] clicks, right or double clicks, scroll, drag) need a focus step first, which shows the window to the user. focused: true sends real keys (any layout and characters) to the window after a focus step; refused if the focus moved. wait_for polls the tree (timeout 3000 ms, counts in the 30 s of waits per call), expect checks once: `button \"Save\"` or `gone: button \"Save\"`; a miss stops the call. then: tree (default after read_window; only what changed), screenshot (raises the window except on Hyprland, Windows, macOS) or none.",
     "inputSchema": {
-      "type": "object",
       "properties": {
-        "window": {
-          "type": "number",
-          "description": "Window id from read_windows"
-        },
         "steps": {
-          "minItems": 1,
-          "maxItems": 20,
-          "type": "array",
           "items": {
             "anyOf": [
               {
-                "type": "object",
                 "properties": {
-                  "click": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^e\\d+$"
-                      },
-                      {
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "type": "array",
-                        "items": {
-                          "type": "number"
-                        }
-                      }
-                    ]
-                  },
                   "button": {
-                    "type": "string",
                     "enum": [
                       "left",
                       "right",
                       "middle"
+                    ],
+                    "type": "string"
+                  },
+                  "click": {
+                    "anyOf": [
+                      {
+                        "pattern": "^e\\d+$",
+                        "type": "string"
+                      },
+                      {
+                        "items": {
+                          "type": "number"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "type": "array"
+                      }
                     ]
                   },
                   "count": {
                     "description": "2 for a double click",
-                    "type": "integer",
+                    "maximum": 3,
                     "minimum": 1,
-                    "maximum": 3
+                    "type": "integer"
                   }
                 },
                 "required": [
                   "click"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
-                  "type": {
-                    "type": "string",
-                    "description": "Literal text"
-                  },
                   "focused": {
                     "type": "boolean"
+                  },
+                  "type": {
+                    "description": "Literal text",
+                    "type": "string"
                   }
                 },
                 "required": [
                   "type"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
-                  "key": {
-                    "type": "string",
-                    "description": "Key or chord, e.g. Return, ctrl+s, alt+F4"
-                  },
                   "focused": {
                     "type": "boolean"
+                  },
+                  "key": {
+                    "description": "Key or chord, e.g. Return, ctrl+s, alt+F4",
+                    "type": "string"
                   }
                 },
                 "required": [
                   "key"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
                   "set": {
-                    "type": "string",
-                    "pattern": "^e\\d+$"
+                    "pattern": "^e\\d+$",
+                    "type": "string"
                   },
                   "value": {
-                    "type": "string",
-                    "description": "Fills a field or slider directly"
+                    "description": "Fills a field or slider directly",
+                    "type": "string"
                   }
                 },
                 "required": [
                   "set",
                   "value"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
                   "action": {
-                    "type": "string",
-                    "pattern": "^e\\d+$"
+                    "pattern": "^e\\d+$",
+                    "type": "string"
                   },
                   "name": {
                     "description": "Named action; default: its first",
@@ -194,122 +183,148 @@
                 "required": [
                   "action"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
-                  "scroll": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^e\\d+$"
-                      },
-                      {
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "type": "array",
-                        "items": {
-                          "type": "number"
-                        }
-                      }
-                    ]
-                  },
                   "direction": {
-                    "type": "string",
                     "enum": [
                       "up",
                       "down",
                       "left",
                       "right"
-                    ]
+                    ],
+                    "type": "string"
                   },
                   "pages": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  "scroll": {
+                    "anyOf": [
+                      {
+                        "pattern": "^e\\d+$",
+                        "type": "string"
+                      },
+                      {
+                        "items": {
+                          "type": "number"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "type": "array"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "scroll",
                   "direction"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
                   "drag": {
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "type": "array",
                     "items": {
                       "type": "number"
-                    }
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "type": "array"
                   },
                   "to": {
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "type": "array",
                     "items": {
                       "type": "number"
-                    }
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "type": "array"
                   }
                 },
                 "required": [
                   "drag",
                   "to"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
                   "focus": {
-                    "type": "boolean",
-                    "const": true
+                    "const": true,
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "focus"
                 ],
-                "additionalProperties": false
+                "type": "object"
               },
               {
-                "type": "object",
                 "properties": {
                   "wait": {
-                    "type": "integer",
-                    "minimum": 0,
+                    "description": "Milliseconds",
                     "maximum": 10000,
-                    "description": "Milliseconds"
+                    "minimum": 0,
+                    "type": "integer"
                   }
                 },
                 "required": [
                   "wait"
                 ],
-                "additionalProperties": false
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "timeout": {
+                    "maximum": 30000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "wait_for": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "wait_for"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "expect": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expect"
+                ],
+                "type": "object"
               }
             ]
-          }
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array"
         },
         "then": {
-          "type": "string",
           "enum": [
             "tree",
             "screenshot",
             "none"
-          ]
+          ],
+          "type": "string"
+        },
+        "window": {
+          "type": "number"
         }
       },
       "required": [
         "window",
         "steps"
-      ]
+      ],
+      "type": "object"
     },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "openWorldHint": true
-    }
+    "name": "act_window"
   }
 ]

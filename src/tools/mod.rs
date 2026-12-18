@@ -114,8 +114,9 @@ fn no_arguments() -> Value {
 }
 
 /// Not an integer: its JSON Schema would add bounds to every tool list; a fractional id just finds no window.
+/// read_windows' description says the id is what the other tools take, so it isn't repeated here.
 fn window_id() -> Value {
-    json!({ "type": "number", "description": "Window id from read_windows" })
+    json!({ "type": "number" })
 }
 
 /// Every tool, in order. Keep the list short: each tool costs prompt tokens on every request.

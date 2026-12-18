@@ -16,6 +16,7 @@ pub const DESCRIPTION: &str = "Run steps in one window, in order; stops at the f
     Keys and typing stay in the background on Hyprland, Windows and macOS (some apps ignore them, macOS shortcuts too: check); elsewhere they focus the window. \
     Mouse steps ([x, y] clicks, right or double clicks, scroll, drag) need a focus step first, which shows the window to the user. \
     focused: true sends real keys (any layout and characters) to the window after a focus step; refused if the focus moved. \
+    wait_for polls the tree (timeout 3000 ms, counts in the 30 s of waits per call), expect checks once: `button \"Save\"` or `gone: button \"Save\"`; a miss stops the call. \
     then: tree (default after read_window; only what changed), screenshot (raises the window except on Hyprland, Windows, macOS) or none.";
 
 // The tool description says what refs and points are, once; per-field descriptions would repeat it in every step.
@@ -33,7 +34,8 @@ fn target_schema() -> Value {
 }
 
 pub fn step_schema() -> Value {
-    let step = |properties: Value, required: &[&str]| json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false });
+    // Unknown names are refused by `step`, with the list of known ones; the schema doesn't repeat it for every step.
+    let step = |properties: Value, required: &[&str]| json!({ "type": "object", "properties": properties, "required": required });
     json!({ "anyOf": [
         step(json!({
             "click": target_schema(),
@@ -55,6 +57,8 @@ pub fn step_schema() -> Value {
         step(json!({ "drag": point_schema(), "to": point_schema() }), &["drag", "to"]),
         step(json!({ "focus": { "type": "boolean", "const": true } }), &["focus"]),
         step(json!({ "wait": { "type": "integer", "minimum": 0, "maximum": 10000, "description": "Milliseconds" } }), &["wait"]),
+        step(json!({ "wait_for": { "type": "string" }, "timeout": { "type": "integer", "minimum": 0, "maximum": 30000 } }), &["wait_for"]),
+        step(json!({ "expect": { "type": "string" } }), &["expect"]),
     ] })
 }
 
@@ -99,6 +103,80 @@ enum Step {
     },
     Focus,
     Wait(u64),
+    /// Polls the window's tree until the condition holds, at most `timeout` ms.
+    WaitFor {
+        condition: Condition,
+        timeout: u64,
+    },
+    /// The same condition, checked once.
+    Expect(Condition),
+}
+
+/// What to look for in the tree: an element by role and/or text, or its absence.
+struct Condition {
+    /// As the agent wrote it, for the step's line.
+    written: String,
+    gone: bool,
+    /// Lowercase; the element's line starts with it.
+    role: Option<String>,
+    /// Lowercase; the element's line contains it.
+    text: String,
+}
+
+impl Condition {
+    /// `[gone:] role "text"`, or `[gone:] text` for a substring of an element's line.
+    fn parse(written: &str, name: &str) -> Result<Self, String> {
+        let mut rest = written.trim();
+        let gone = rest.strip_prefix("gone:").is_some();
+        if gone {
+            rest = rest["gone:".len()..].trim();
+        }
+        let (role, text) = match (rest.find('"'), rest.rfind('"')) {
+            (Some(first), Some(last)) if first < last => {
+                (Some(rest[..first].trim()), &rest[first + 1..last])
+            }
+            (Some(_), _) => return Err(format!("{name}: a quote is not closed")),
+            (None, _) => (None, rest),
+        };
+        let role = role.filter(|r| !r.is_empty()).map(str::to_lowercase);
+        if role.is_none() && text.is_empty() {
+            return Err(format!(
+                "{name}: expected a role and/or text, e.g. button \"Save\""
+            ));
+        }
+        Ok(Condition {
+            written: written.trim().to_string(),
+            gone,
+            role,
+            text: text.to_lowercase(),
+        })
+    }
+
+    /// Whether an element line of the tree text (`  [e3 button "Save"] ...`) is what is looked for.
+    fn matches(&self, line: &str) -> bool {
+        let Some(body) = line
+            .trim_start()
+            .strip_prefix("[e")
+            .and_then(|l| l.split_once(' '))
+            .map(|(_, body)| body.to_lowercase())
+        else {
+            return false;
+        };
+        match &self.role {
+            Some(role) => {
+                body.strip_prefix(role.as_str())
+                    .is_some_and(|after| after.is_empty() || after.starts_with([' ', ']']))
+                    && body.contains(&self.text)
+            }
+            // Without a role the quotes of the tree's lines don't matter.
+            None => body.replace('"', "").contains(&self.text.replace('"', "")),
+        }
+    }
+
+    /// Whether the tree is as the condition wants it.
+    fn holds(&self, tree: &str) -> bool {
+        tree.lines().any(|line| self.matches(line)) != self.gone
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -115,7 +193,7 @@ pub struct Request {
 }
 
 /// The step kinds, by the argument that names them, with the other arguments each takes.
-const KINDS: [(&str, &[&str]); 9] = [
+const KINDS: [(&str, &[&str]); 11] = [
     ("click", &["button", "count"]),
     ("type", &["focused"]),
     ("key", &["focused"]),
@@ -125,6 +203,8 @@ const KINDS: [(&str, &[&str]); 9] = [
     ("drag", &["to"]),
     ("focus", &[]),
     ("wait", &[]),
+    ("wait_for", &["timeout"]),
+    ("expect", &[]),
 ];
 
 fn element_ref(args: &Args, key: &str) -> Result<u64, String> {
@@ -231,6 +311,16 @@ fn step(value: &Value, path: String) -> Result<Step, String> {
             }
             Step::Focus
         }
+        "wait_for" => Step::WaitFor {
+            condition: Condition::parse(args.required_string("wait_for")?, &args.name("wait_for"))?,
+            timeout: args
+                .integer("timeout", 0.0, MAX_WAIT_MS as f64)?
+                .unwrap_or(DEFAULT_WAIT_FOR_MS as f64) as u64,
+        },
+        "expect" => Step::Expect(Condition::parse(
+            args.required_string("expect")?,
+            &args.name("expect"),
+        )?),
         _ => {
             args.required("wait")?;
             Step::Wait(args.integer("wait", 0.0, 10_000.0)?.unwrap_or(0.0) as u64)
@@ -240,6 +330,9 @@ fn step(value: &Value, path: String) -> Result<Step, String> {
 
 /// The waits of one call together: calls run one at a time, so a long one holds up every other.
 const MAX_WAIT_MS: u64 = 30_000;
+const DEFAULT_WAIT_FOR_MS: u64 = 3_000;
+/// Pause between reads of the tree while a `wait_for` is not met.
+const POLL_MS: u64 = 250;
 
 pub fn parse(args: &Args) -> Result<Request, String> {
     args.only(&["window", "steps", "then"])?;
@@ -260,7 +353,11 @@ pub fn parse(args: &Args) -> Result<Request, String> {
         .collect::<Result<_, _>>()?;
     let waited: u64 = steps
         .iter()
-        .map(|s| if let Step::Wait(ms) = s { *ms } else { 0 })
+        .map(|s| match s {
+            Step::Wait(ms) => *ms,
+            Step::WaitFor { timeout, .. } => *timeout,
+            _ => 0,
+        })
         .sum();
     if waited > MAX_WAIT_MS {
         return Err(format!(
@@ -414,6 +511,8 @@ fn label(step: &Step) -> String {
         Step::Drag { from, to } => format!("drag {} to {}", written(*from), written(*to)),
         Step::Focus => "focus".into(),
         Step::Wait(ms) => format!("wait {ms} ms"),
+        Step::WaitFor { condition, .. } => format!("wait_for {}", condition.written),
+        Step::Expect(condition) => format!("expect {}", condition.written),
     }
 }
 
@@ -652,8 +751,73 @@ impl Run<'_> {
                 tokio::time::sleep(Duration::from_millis(*ms)).await;
                 Ok(None)
             }
+            Step::WaitFor { .. } | Step::Expect(_) => {
+                unreachable!("`run` checks conditions itself: they read the tree")
+            }
         }
     }
+}
+
+/// The first lines of a tree, for "what the window shows instead".
+fn glimpse(tree: &str) -> String {
+    const LINES: usize = 6;
+    let shown: Vec<&str> = tree.lines().take(LINES).map(str::trim).collect();
+    if shown.is_empty() {
+        return "no elements".into();
+    }
+    let more = tree.lines().count().saturating_sub(LINES);
+    let mut out = shown.join(" ");
+    if more > 0 {
+        out.push_str(&format!(" … ({more} more lines)"));
+    }
+    out
+}
+
+/// Reads the window's tree until `condition` holds (once when `timeout` is `None`). `Ok` with how
+/// long it took, or `Err` with the line's reason. Reads the tree again each time without sending
+/// it on; the agent's baseline for "what changed" stays the tree it last saw.
+async fn await_condition(
+    condition: &Condition,
+    timeout: Option<u64>,
+    window: f64,
+    ctx: &Ctx,
+    session: &mut Session,
+) -> Result<u128, String> {
+    let baseline = session.trees.get(&key(window)).cloned();
+    let started = tokio::time::Instant::now();
+    let outcome = loop {
+        let read = read::window(window, ctx, session).await;
+        let tree = session.trees.remove(&key(window));
+        let read = match read {
+            Ok(read) if read.is_error => {
+                break Err(match read.content.first() {
+                    Some(Content::Text(why)) => why.clone(),
+                    _ => "could not read the window.".into(),
+                });
+            }
+            Ok(_) => tree.unwrap_or_default(),
+            Err(why) => break Err(why),
+        };
+        if condition.holds(&read) {
+            break Ok(started.elapsed().as_millis());
+        }
+        let waited = started.elapsed();
+        let limit = Duration::from_millis(timeout.unwrap_or(0));
+        if waited >= limit {
+            let seen = glimpse(&read);
+            break Err(match (condition.gone, timeout) {
+                (false, Some(ms)) => format!("not found after {ms} ms; the window shows: {seen}"),
+                (true, Some(ms)) => format!("still there after {ms} ms; the window shows: {seen}"),
+                (false, None) => format!("not found; the window shows: {seen}"),
+                (true, None) => format!("is there; the window shows: {seen}"),
+            });
+        }
+        tokio::time::sleep((limit - waited).min(Duration::from_millis(POLL_MS))).await;
+    };
+    if let Some(baseline) = baseline {
+        session.trees.insert(key(window), baseline);
+    }
+    outcome
 }
 
 pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<ToolResult, String> {
@@ -667,14 +831,36 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
     }
     let mut lines: Vec<String> = Vec::new();
     let mut stopped = false;
-    let mut run = Run {
-        window,
-        ctx,
-        session,
-        focused: false,
-    };
+    let mut focused = false;
     for (i, step) in steps.iter().enumerate() {
         let (n, label) = (i + 1, label(step));
+        let waiting = match step {
+            Step::WaitFor { condition, timeout } => Some((condition, Some(*timeout))),
+            Step::Expect(condition) => Some((condition, None)),
+            _ => None,
+        };
+        if let Some((condition, timeout)) = waiting {
+            match await_condition(condition, timeout, window, ctx, session).await {
+                Ok(ms) if timeout.is_some() => {
+                    lines.push(format!("{n} ok {label} (after {ms} ms)"))
+                }
+                Ok(_) => lines.push(format!("{n} ok {label}")),
+                Err(why) => {
+                    lines.push(format!("{n} failed {label}: {why}"));
+                    stopped = true;
+                }
+            }
+            if stopped {
+                break;
+            }
+            continue;
+        }
+        let run = Run {
+            window,
+            ctx,
+            session: &*session,
+            focused,
+        };
         match run.step(step).await {
             Ok(Some(res)) if !res.ok => {
                 let reason = if res.message.is_empty() {
@@ -687,7 +873,7 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
             }
             Ok(res) => {
                 if matches!(step, Step::Focus) {
-                    run.focused = true;
+                    focused = true;
                 }
                 let unfocused_keys = matches!(
                     step,
@@ -792,8 +978,285 @@ fn perch_terms(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Args, parse, perch_terms};
-    use serde_json::json;
+    use std::sync::{Arc, Mutex};
+
+    use super::{Args, Condition, Content, Ctx, Request, Session, parse, perch_terms, run};
+    use crate::backend::{Backend, BackendResult, BoxFuture, parse_result};
+    use serde_json::{Value, json};
+
+    /// One window whose tree is the next of `trees` at each read (the last one repeats).
+    struct Scripted {
+        trees: Mutex<Vec<Vec<(&'static str, &'static str)>>>,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl Scripted {
+        fn new(trees: Vec<Vec<(&'static str, &'static str)>>) -> Arc<Self> {
+            Arc::new(Scripted {
+                trees: Mutex::new(trees),
+                calls: Mutex::default(),
+            })
+        }
+
+        fn reads(&self) -> usize {
+            self.calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| *c == "get_app_state")
+                .count()
+        }
+    }
+
+    impl Backend for Scripted {
+        fn call<'a>(
+            &'a self,
+            tool: &'a str,
+            _args: Value,
+        ) -> BoxFuture<'a, Result<BackendResult, String>> {
+            Box::pin(async move {
+                self.calls.lock().unwrap().push(tool.to_string());
+                let data = match tool {
+                    "list_windows" => {
+                        json!({ "windows": [{ "window_id": 7, "app_id": "app", "pid": 1 }] })
+                    }
+                    "get_app_state" => {
+                        let mut trees = self.trees.lock().unwrap();
+                        let tree = if trees.len() > 1 {
+                            trees.remove(0)
+                        } else {
+                            trees[0].clone()
+                        };
+                        let mut nodes = vec![
+                            json!({ "index": 0, "role": "frame", "name": "App", "states": ["showing", "enabled"] }),
+                        ];
+                        for (i, (role, name)) in tree.iter().enumerate() {
+                            nodes.push(json!({ "index": i + 1, "parent_index": 0, "role": role, "name": name, "states": ["showing", "enabled"] }));
+                        }
+                        json!({ "snapshot_id": "s", "accessibility_tree": nodes })
+                    }
+                    _ => json!({ "ok": true }),
+                };
+                Ok(parse_result(
+                    &json!({ "content": [{ "type": "text", "text": data.to_string() }] }),
+                ))
+            })
+        }
+    }
+
+    fn request(steps: Value) -> Request {
+        let args = json!({ "window": 7, "steps": steps, "then": "none" });
+        parse(&Args::new(args.as_object().unwrap()))
+            .map_err(|e| e.to_string())
+            .unwrap()
+    }
+
+    async fn answer(backend: &Arc<Scripted>, steps: Value) -> (String, bool) {
+        let ctx = Ctx {
+            backend: backend.clone(),
+        };
+        let result = run(request(steps), &ctx, &mut Session::default())
+            .await
+            .unwrap();
+        let Content::Text(text) = result.content.last().unwrap() else {
+            panic!("text expected")
+        };
+        (text.clone(), result.is_error)
+    }
+
+    #[tokio::test]
+    async fn wait_for_polls_the_tree_until_the_element_shows_and_then_goes_on() {
+        let backend = Scripted::new(vec![
+            vec![],
+            vec![("label", "Saving")],
+            vec![("button", "Save")],
+        ]);
+        let (text, is_error) = answer(
+            &backend,
+            json!([{ "wait_for": "button \"Save\"" }, { "focus": true }]),
+        )
+        .await;
+        assert!(!is_error, "{text}");
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(
+            lines[0].starts_with("1 ok wait_for button \"Save\" (after "),
+            "{text}"
+        );
+        assert_eq!(lines[1], "2 ok focus");
+        assert_eq!(backend.reads(), 3);
+        assert!(
+            backend
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c == "activate_window")
+        );
+    }
+
+    #[tokio::test]
+    async fn wait_for_that_times_out_stops_the_call_and_says_what_the_window_shows() {
+        let backend = Scripted::new(vec![vec![("label", "Saving"), ("button", "Cancel")]]);
+        let (text, is_error) = answer(
+            &backend,
+            json!([{ "wait_for": "button \"Save\"", "timeout": 300 }, { "focus": true }]),
+        )
+        .await;
+        assert!(is_error);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[0],
+            "1 failed wait_for button \"Save\": not found after 300 ms; the window shows: [e0 frame \"App\"] [e1 label \"Saving\"] [e2 button \"Cancel\"]"
+        );
+        assert_eq!(lines[1], "Stopped; steps 2–2 not run.");
+        assert!(
+            !backend
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c == "activate_window")
+        );
+        assert!(backend.reads() >= 2, "it polled");
+    }
+
+    #[tokio::test]
+    async fn wait_for_gone_waits_for_the_element_to_disappear() {
+        let backend = Scripted::new(vec![
+            vec![("label", "Loading")],
+            vec![("label", "Loading")],
+            vec![],
+        ]);
+        let (text, is_error) =
+            answer(&backend, json!([{ "wait_for": "gone: label \"Loading\"" }])).await;
+        assert!(!is_error, "{text}");
+        assert!(
+            text.starts_with("1 ok wait_for gone: label \"Loading\" (after "),
+            "{text}"
+        );
+
+        let stays = Scripted::new(vec![vec![("label", "Loading")]]);
+        let (text, is_error) = answer(
+            &stays,
+            json!([{ "wait_for": "gone: Loading", "timeout": 0 }]),
+        )
+        .await;
+        assert!(is_error);
+        assert!(
+            text.starts_with(
+                "1 failed wait_for gone: Loading: still there after 0 ms; the window shows: "
+            ),
+            "{text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn expect_checks_once_and_stops_the_call_on_a_miss() {
+        let backend = Scripted::new(vec![vec![("button", "Save")]]);
+        let (text, is_error) = answer(&backend, json!([{ "expect": "button \"save\"" }, { "expect": "gone: button \"Save\"" }, { "focus": true }])).await;
+        assert!(is_error);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "1 ok expect button \"save\"");
+        assert!(
+            lines[1]
+                .starts_with("2 failed expect gone: button \"Save\": is there; the window shows: "),
+            "{text}"
+        );
+        assert_eq!(lines[2], "Stopped; steps 3–3 not run.");
+        assert_eq!(backend.reads(), 2, "no polling");
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_wait_for_stops_reading() {
+        let backend = Scripted::new(vec![vec![]]);
+        let ctx = Ctx {
+            backend: backend.clone(),
+        };
+        let mut session = Session::default();
+        let call = run(
+            request(
+                json!([{ "wait_for": "button \"Save\"", "timeout": 20000 }, { "focus": true }]),
+            ),
+            &ctx,
+            &mut session,
+        );
+        // The client cancelling drops the call at its next await.
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(600), call)
+                .await
+                .is_err()
+        );
+        let reads = backend.reads();
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        assert_eq!(backend.reads(), reads, "kept reading after the cancel");
+        assert!(
+            !backend
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c == "activate_window")
+        );
+    }
+
+    #[tokio::test]
+    async fn waiting_does_not_change_what_the_next_tree_is_compared_with() {
+        let backend = Scripted::new(vec![vec![("button", "Save")]]);
+        let ctx = Ctx {
+            backend: backend.clone(),
+        };
+        let mut session = Session::default();
+        session
+            .trees
+            .insert(super::key(7.0), "seen by the agent".into());
+        run(
+            request(json!([{ "expect": "button Save" }])),
+            &ctx,
+            &mut session,
+        )
+        .await
+        .unwrap();
+        assert_eq!(session.trees[&super::key(7.0)], "seen by the agent");
+    }
+
+    #[test]
+    fn conditions_match_by_role_and_text_on_any_backends_lines() {
+        let holds =
+            |condition: &str, tree: &str| Condition::parse(condition, "x").unwrap().holds(tree);
+        let linux =
+            "[e0 frame \"App\"]\n  [e3 button \"Save\" disabled]\n  [e4 text editable] \"Hello\"";
+        assert!(holds("button \"Save\"", linux));
+        assert!(holds("BUTTON \"sav\"", linux));
+        assert!(holds("\"hello\"", linux));
+        assert!(holds("text", linux), "a role alone");
+        assert!(!holds("label \"Save\"", linux));
+        assert!(!holds("button \"Open\"", linux));
+        assert!(holds("gone: button \"Open\"", linux));
+        // macOS describes an element by one line of its own.
+        let mac = "[e0 standard window Notes]\n [e1 button Save]";
+        assert!(holds("button Save", mac));
+        assert!(holds("button \"Save\"", mac));
+        assert!(!holds("button Open", mac));
+        assert!(Condition::parse("", "x").is_err());
+        assert!(Condition::parse("button \"Save", "x").is_err());
+    }
+
+    #[test]
+    fn wait_for_counts_its_timeout_toward_the_wait_budget() {
+        let parsed = |steps: Value| {
+            let args = json!({ "window": 7, "steps": steps });
+            parse(&Args::new(args.as_object().unwrap())).map(|_| ())
+        };
+        assert!(
+            parsed(json!([{ "wait_for": "button", "timeout": 20000 }, { "wait": 10000 }])).is_ok()
+        );
+        assert!(parsed(json!([{ "wait_for": "button" }, { "expect": "button" }])).is_ok());
+        assert!(
+            parsed(json!([{ "wait_for": "button", "timeout": 20001 }, { "wait": 10000 }])).is_err()
+        );
+        assert!(parsed(json!([{ "wait_for": "button", "timeout": 30001 }])).is_err());
+        assert!(parsed(json!([{ "expect": "button", "timeout": 5 }])).is_err());
+    }
 
     #[test]
     fn waits_in_one_call_are_capped_before_anything_is_sent() {
