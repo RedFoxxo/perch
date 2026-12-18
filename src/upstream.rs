@@ -68,6 +68,8 @@ pub struct AppState {
     pub accessibility_tree: Option<Vec<TreeNode>>,
     pub accessibility_tree_spill: Option<Spill>,
     pub accessibility_tree_truncated: Option<bool>,
+    /// Set when the inline tree holds only its leading nodes; with no spill file, the rest is lost.
+    pub accessibility_tree_partial: Option<bool>,
     pub accessibility_error: Option<String>,
     pub window_error: Option<String>,
 }
@@ -78,6 +80,10 @@ pub struct ScreenshotMeta {
     pub height: f64,
     pub scale: f64,
     pub file_path: Option<String>,
+    /// Warnings computer-use-linux puts in the caption; the agent should hear them.
+    pub clipboard_note: Option<String>,
+    pub off_screen_note: Option<String>,
+    pub window_off_screen: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

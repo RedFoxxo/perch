@@ -93,6 +93,7 @@ pub async fn window(window: f64, ctx: &Ctx, session: &mut Session) -> Result<Too
             "Could not read window {window_name}: {problem}"
         )));
     }
+    let spilled = state.accessibility_tree_spill.is_some();
     // Large trees come back in a file; read it now, the server replaces it on the next read.
     let nodes: Vec<TreeNode> = match state.accessibility_tree_spill {
         Some(spill) => {
@@ -127,6 +128,11 @@ pub async fn window(window: f64, ctx: &Ctx, session: &mut Session) -> Result<Too
     }
     let tree = if state.accessibility_tree_truncated == Some(true) {
         format!("{tree}\n(the tree was cut short: the window has more elements)")
+    } else if state.accessibility_tree_partial == Some(true) && !spilled {
+        // The desktop program could not write the rest to its file: what is here is all there is.
+        format!(
+            "{tree}\n(the tree was cut short: the rest could not be saved to a file, which usually means a full or unwritable XDG_RUNTIME_DIR or /tmp)"
+        )
     } else {
         tree
     };
@@ -269,9 +275,18 @@ pub async fn screenshot(
     } else {
         ""
     };
+    let off_screen = meta.off_screen_note.filter(|n| !n.is_empty()).or_else(|| {
+        (meta.window_off_screen == Some(true)).then(|| "The window is partly off screen.".into())
+    });
+    let notes: Vec<String> = [off_screen, meta.clipboard_note]
+        .into_iter()
+        .flatten()
+        .filter(|n| !n.is_empty())
+        .collect();
+    let notes: String = notes.iter().map(|n| format!(" {n}")).collect();
     Ok(match meta.file_path.filter(|p| !p.is_empty()) {
-        Some(path) => text(format!("Saved {path} ({size}).{how}"), res.images),
-        None => text(format!("{size}.{how}"), res.images),
+        Some(path) => text(format!("Saved {path} ({size}).{how}{notes}"), res.images),
+        None => text(format!("{size}.{how}{notes}"), res.images),
     })
 }
 
@@ -323,7 +338,117 @@ pub async fn status(ctx: &Ctx) -> Result<ToolResult, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::changes;
+    use super::*;
+    use crate::backend::{BackendResult, BoxFuture, parse_result};
+    use std::sync::Arc;
+
+    /// Answers each tool with one JSON text, as computer-use-linux does.
+    struct Answers(Vec<(&'static str, Value)>);
+
+    impl Backend for Answers {
+        fn call<'a>(
+            &'a self,
+            tool: &'a str,
+            _args: Value,
+        ) -> BoxFuture<'a, Result<BackendResult, String>> {
+            let answer = self
+                .0
+                .iter()
+                .find(|(name, _)| *name == tool)
+                .map(|(_, a)| a);
+            let result = json!({ "content": [{ "type": "text", "text": answer.expect("tool answered").to_string() }] });
+            Box::pin(async move { Ok(parse_result(&result)) })
+        }
+    }
+
+    fn ctx(tool: &'static str, answer: Value) -> Ctx {
+        Ctx {
+            backend: Arc::new(Answers(vec![(tool, answer)])),
+        }
+    }
+
+    fn node(index: i64, name: &str) -> Value {
+        json!({ "index": index, "role": "button", "name": name, "states": ["showing", "enabled"] })
+    }
+
+    fn text_of(result: &ToolResult) -> String {
+        match &result.content[0] {
+            super::super::Content::Text(t) => t.clone(),
+            _ => panic!("not text"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_tree_cut_short_with_no_file_to_hold_the_rest_says_so() {
+        let state = |partial: bool, spill: Option<&str>| {
+            let mut state = json!({
+                "snapshot_id": "s1",
+                "accessibility_tree": [node(1, "Save")],
+                "accessibility_tree_partial": partial,
+            });
+            if let Some(path) = spill {
+                state["accessibility_tree_spill"] = json!({ "path": path });
+            }
+            state
+        };
+        let read = async |state: Value| {
+            let mut session = Session::default();
+            window(7.0, &ctx("get_app_state", state), &mut session).await
+        };
+        let cut = text_of(&read(state(true, None)).await.unwrap());
+        assert!(cut.starts_with("[e1 button \"Save\"]"), "{cut}");
+        assert!(
+            cut.contains("(the tree was cut short: the rest could not be saved"),
+            "{cut}"
+        );
+        let whole = text_of(&read(state(false, None)).await.unwrap());
+        assert_eq!(whole, "[e1 button \"Save\"]");
+        // A file that cannot be read is an error, not a silently short tree.
+        let error = read(state(true, Some("/nonexistent/perch-tree.json")))
+            .await
+            .unwrap_err();
+        assert!(
+            error.contains("could not read the window's tree from /nonexistent/perch-tree.json"),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_screenshot_passes_on_the_warnings_of_the_desktop_program() {
+        let caption = |extra: Value| {
+            let mut caption = json!({ "width": 800, "height": 600, "scale": 1 });
+            caption
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            caption
+        };
+        let shot = async |extra: Value| {
+            let mut session = Session::default();
+            let result = screenshot(
+                Some(7.0),
+                1024.0,
+                None,
+                &ctx("screenshot", caption(extra)),
+                &mut session,
+            )
+            .await
+            .unwrap();
+            text_of(&result)
+        };
+        assert_eq!(
+            shot(json!({})).await,
+            "800×600 px. act_window click [x, y] takes pixels of this image."
+        );
+        assert_eq!(
+            shot(json!({ "clipboard_note": "The clipboard was replaced.", "window_off_screen": true, "off_screen_note": "Window is off screen." })).await,
+            "800×600 px. act_window click [x, y] takes pixels of this image. Window is off screen. The clipboard was replaced."
+        );
+        assert_eq!(
+            shot(json!({ "window_off_screen": true })).await,
+            "800×600 px. act_window click [x, y] takes pixels of this image. The window is partly off screen."
+        );
+    }
 
     /// A folder of 20 files, the first one selected; `extra` adds a 21st after the last.
     fn files(selected: usize, extra: bool) -> String {
