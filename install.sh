@@ -5,8 +5,9 @@
 #
 # Downloads the release file for this system, checks it against the release's
 # SHA256SUMS, and puts it in ~/.local/bin, adding that folder to PATH in your
-# shell profile when it is missing. On Linux it then runs `perch fetch`, which
-# downloads computer-use-linux, the desktop program perch drives. Running it
+# shell profile when it is missing. It then runs `perch fetch`, which downloads
+# the desktop program perch drives (computer-use-linux, or open-computer-use's
+# app on macOS). Running it
 # again updates perch.
 #
 # Settings (environment):
@@ -75,11 +76,8 @@ cp "$tmp/$asset" "$dir/.perch.download" || fail "cannot write to $dir"
 mv -f "$dir/.perch.download" "$dir/perch"
 installed=$("$dir/perch" --version) || fail "$dir/perch does not start"
 echo "$installed installed in $dir"
-# The desktop program perch drives (computer-use-linux), fetched now so the first tool call does not wait for it.
-case $os in
-  linux) "$dir/perch" fetch > /dev/null || echo "perch will try that download again on the first tool call." ;;
-  *) echo "perch has no desktop program for macOS yet: its tools will say so." ;;
-esac
+# The desktop program perch drives, fetched now so the first tool call does not wait for it.
+"$dir/perch" fetch > /dev/null || echo "perch will try that download again on the first tool call."
 
 case :$PATH: in
   *":$dir:"*) exit 0 ;;

@@ -261,7 +261,7 @@ pub async fn call(ctx: &Ctx, session: &mut Session, name: &str, args: &Value) ->
 mod tests {
     use super::*;
 
-    /// `tools/list` is a contract with the Mamami plugin (approval rules) and with every
+    /// `tools/list` is a contract with clients' approval rules and with every
     /// model prompt: a change is deliberate and updates the golden file.
     #[test]
     fn lists_the_released_tools() {
