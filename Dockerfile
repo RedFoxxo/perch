@@ -2,7 +2,8 @@
 # build this image, start it and read tools/list, which needs no desktop. perch
 # itself is for a desktop session: install it there (README, Install).
 FROM rust:1-alpine AS build
-RUN apk add --no-cache musl-dev build-base cmake perl
+# aws-lc builds C and assembly: a C compiler (build-base) and musl-dev.
+RUN apk add --no-cache musl-dev build-base
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
