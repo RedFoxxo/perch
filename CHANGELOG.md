@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## Unreleased
+## 2.4.0 — 2026-12-18
 
 - TLS prefers post-quantum key exchange (X25519MLKEM768) with aws-lc-rs instead
   of ring. Linux release binary: 3.88 MB before, 6.03 MB after. Building from source needs a C

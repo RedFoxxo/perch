@@ -140,7 +140,7 @@ the file was built by this repository's release workflow.
 
 - 🦀 With Rust: `cargo install perch-mcp --locked` (the crate is `perch-mcp`;
   the program is `perch`), or
-  `cargo install --git https://github.com/RedFoxxo/perch --tag v2.3.0 --locked`.
+  `cargo install --git https://github.com/RedFoxxo/perch --tag v2.4.0 --locked`.
 - 🐳 Docker: `docker build -t perch .` in a clone. The image lists the tools,
   which is what MCP directories need; to control a desktop, install perch in
   that desktop's session.
