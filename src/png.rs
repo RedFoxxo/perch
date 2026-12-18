@@ -8,6 +8,9 @@ use flate2::Compression;
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 
+/// The most pixels perch decodes (a few 8K screens): a bigger header is refused before any memory is set aside.
+const MAX_PIXELS: usize = 1 << 26;
+
 const SIGNATURE: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 pub struct Fitted {
@@ -88,12 +91,20 @@ pub fn decode_png(png: &[u8]) -> Result<Vec<u8>, String> {
         }
         at += 12 + length;
     }
+    if w.saturating_mul(h) > MAX_PIXELS {
+        return Err(format!(
+            "the PNG is too large to shrink ({width}×{height} px)"
+        ));
+    }
     let stride = w * channels;
-    let mut raw = Vec::with_capacity(h * (stride + 1));
+    let expected = h * (stride + 1);
+    let mut raw = Vec::with_capacity(expected);
+    // More data than the header says is no picture of that size: stop reading it.
     ZlibDecoder::new(idat.as_slice())
+        .take(expected as u64)
         .read_to_end(&mut raw)
         .map_err(|e| format!("the PNG's data cannot be read: {e}"))?;
-    if raw.len() < h * (stride + 1) {
+    if raw.len() < expected {
         return Err("the PNG is cut short".into());
     }
     let mut pixels = vec![0u8; h * stride];
@@ -124,6 +135,7 @@ pub fn decode_png(png: &[u8]) -> Result<Vec<u8>, String> {
             };
         }
     }
+    drop(raw);
     if channels == 3 {
         return Ok(pixels);
     }
@@ -238,6 +250,22 @@ mod tests {
         let fit = fit_png(encode_rgb(&[row, row].concat(), 4, 2), 2.0).unwrap();
         assert_eq!((fit.width, fit.height), (2, 1));
         assert_eq!(decode_png(&fit.png).unwrap(), [0, 0, 0, 255, 255, 255]);
+    }
+
+    #[test]
+    fn refuses_a_header_that_asks_for_gigabytes_before_allocating_them() {
+        let mut png = SIGNATURE.to_vec();
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&70_000u32.to_be_bytes());
+        png.extend_from_slice(&70_000u32.to_be_bytes());
+        png.extend_from_slice(&[8, 6, 0, 0, 0]);
+        assert!(
+            decode_png(&png)
+                .unwrap_err()
+                .starts_with("the PNG is too large")
+        );
+        assert!(fit_png(png, 1024.0).is_err());
     }
 
     #[test]

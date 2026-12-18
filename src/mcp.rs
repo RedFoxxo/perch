@@ -422,7 +422,6 @@ mod tests {
             serde_json::from_str(&answers.next_line().await.unwrap().unwrap()).unwrap();
         assert_eq!(answer["id"], 6, "the cancelled call was answered: {answer}");
         assert_eq!(*recorder.calls.lock().unwrap(), ["list_windows"]);
-        drop(send);
         drop(client_out);
         server.await.unwrap();
     }
