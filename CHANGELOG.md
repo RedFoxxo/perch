@@ -6,6 +6,15 @@ server handshake.
 
 ## Unreleased
 
+- **`wait_for` and `expect` steps in `act_window`.** `wait_for` reads the
+  window's tree inside perch until an element (`button "Save"`, or
+  `gone: button "Save"`) shows or goes, up to `timeout` ms (default 3000), and
+  then continues with the next step; `expect` checks once. A miss stops the
+  call and says what the window shows instead. Timeouts count toward the 30 s
+  of waits per call. To stay inside the tool list's 5,000 characters, the
+  steps' schema no longer repeats `additionalProperties: false` (unknown names
+  are still refused) and the window parameter lost its description.
+
 - **MCP 2026-07-28.** Clients of the new stateless revision work: they skip
   the handshake, name their version in each request's `_meta`, and can ask
   `server/discover` what the server supports. Clients of 2025-11-25 and

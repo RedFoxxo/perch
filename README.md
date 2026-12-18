@@ -367,7 +367,7 @@ about 4,900 characters (~1,200 tokens).
 | `read_window` | A window's buttons, fields and text as compact lines: `[e34 button "Save" disabled]` |
 | `read_screenshot` | A picture of one window (or the screen), or a new PNG file |
 | `read_status` | Whether accessibility, input and the window list work, and what blocks them |
-| `act_window` | Steps in one window: click, type, key, set, action, scroll, drag, focus, wait |
+| `act_window` | Steps in one window: click, type, key, set, action, scroll, drag, focus, wait, wait_for, expect |
 
 ### 📏 Rules perch follows
 
@@ -383,6 +383,17 @@ about 4,900 characters (~1,200 tokens).
   refused with their action names, to use as an `action` step. Mouse steps
   need an explicit `focus` step, and keys for the focused window are refused
   if the focus moved.
+- ⏳ **Wait and check.** `{ "wait_for": "button \"Save\"" }` re-reads the
+  window's tree inside perch (nothing is sent to the model) until an element
+  with that role and text shows, then runs the next step; `gone: button
+  "Save"` waits for it to disappear; `timeout` (ms) defaults to 3000.
+  `{ "expect": ... }` checks once. A miss stops the call: `2 failed wait_for
+  button "Save": not found after 3000 ms; the window shows: [e1 frame …] …`.
+  Role is the start of the element's line, text any part of it (case ignored);
+  a bare `Save` matches any line with it. The timeouts count toward the 30 s of
+  waits per call. Reading for a wait replaces the e-refs of the last read, as
+  `read_window` does; the tree after the call still says what changed since
+  the one you saw. Works on Linux, Windows and macOS; a cancelled call stops reading.
 - ♻️ **Reused window ids.** If a window closed and another app got its id,
   `act_window` refuses instead of acting in the wrong app.
 - 🤐 **Typed text is never echoed** in answers. Long text and field values in
