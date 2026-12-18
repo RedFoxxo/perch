@@ -59,7 +59,7 @@ src/
   doctor.rs     `perch doctor` and `perch fix` (Linux; on macOS the app's two permissions): the probe, the list of needs, how each fix gets root
                 (sudo, pkexec, or the host's dialog through Hyprland), and the JSON installers read. With
                 nothing missing it asks the desktop program what `read_status` asks (`tools::read::doctor`)
-  mcp.rs        MCP over stdio by hand: initialize, ping, tools/list, tools/call. One tool call at a time
+  mcp.rs        MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call. One tool call at a time
                 (they share a desktop and a session); exits when stdin closes
   backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.
                 parse_result turns an MCP answer into ok/data/message/images; Unsupported for other systems
