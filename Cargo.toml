@@ -25,6 +25,8 @@ flate2 = "1"
 # ring instead of reqwest's default aws-lc-rs: it builds for every release target with
 # nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+# The MCP layer (protocol eras, cancellation, panic safety) shared with the other servers.
+mcp-den = "0.1"
 # SHA-256 of the downloaded desktop programs; rustls already builds it.
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

@@ -6,6 +6,7 @@ server handshake.
 
 ## Unreleased
 
+- MCP layer moved to the shared `mcp-den` crate; no change for clients.
 - **`wait_for` and `expect` steps in `act_window`.** `wait_for` reads the
   window's tree inside perch until an element (`button "Save"`, or
   `gone: button "Save"`) shows or goes, up to `timeout` ms (default 3000), and

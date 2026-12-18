@@ -18,7 +18,7 @@ mod windows;
 mod replay;
 
 use std::process::{ExitCode, Stdio};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use backend::Backend;
 use serde_json::Value;
@@ -94,7 +94,8 @@ pub(crate) fn install_tls() {
 async fn serve() -> ExitCode {
     install_tls();
     // The desktop program starts on the first tool call, and shows the client's name on screen.
-    let client_name = Arc::new(OnceLock::new());
+    let server = mcp::server();
+    let client_name = server.client_name();
     let backend: Arc<dyn Backend> = if cfg!(target_os = "linux") {
         Arc::new(linux::Linux::new(client_name.clone()))
     } else if cfg!(windows) {
@@ -107,7 +108,7 @@ async fn serve() -> ExitCode {
         Arc::new(backend::Unsupported(std::env::consts::OS))
     };
     eprintln!("perch: ready on stdio");
-    mcp::serve(Arc::new(tools::Ctx { backend }), client_name).await;
+    mcp::serve(server, Arc::new(tools::Ctx { backend })).await;
     ExitCode::SUCCESS
 }
 

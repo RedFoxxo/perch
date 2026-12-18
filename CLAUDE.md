@@ -42,10 +42,9 @@ version on first use.
 ## Stack
 
 Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime),
-`serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
+`mcp-den` (the MCP stdio layer shared with the other servers), `serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
 `ring` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
-package), `tar`, `base64`. No MCP SDK: `src/mcp.rs` serves the protocol by
-hand and `src/client.rs` is a minimal client for the desktop programs that are MCP
+package), `tar`, `base64`. No MCP SDK: `mcp-den` serves the protocol and `src/client.rs` is a minimal client for the desktop programs that are MCP
 servers (computer-use-linux, open-computer-use's macOS app). Add a
 crate only for a concrete need these cannot meet.
 
@@ -61,8 +60,9 @@ src/
   doctor.rs     `perch doctor` and `perch fix` (Linux; on macOS the app's two permissions): the probe, the list of needs, how each fix gets root
                 (sudo, pkexec, or the host's dialog through Hyprland), and the JSON installers read. With
                 nothing missing it asks the desktop program what `read_status` asks (`tools::read::doctor`)
-  mcp.rs        MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call. One tool call at a time
-                (they share a desktop and a session); notifications/cancelled drops the running call (no answer); exits when stdin closes
+  mcp.rs        the wiring of the shared `mcp-den` crate (`den`), which does the protocol: both eras, discover, cancellation, panic
+                safety, client name. Here: the tool list, `OnClose::Stop` (calls running at stdin close are dropped), and a
+                lock so one tool call runs at a time (they share a desktop and a session)
   backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.
                 parse_result turns an MCP answer into ok/data/message/images; Unsupported for other systems
   client.rs     a minimal MCP client over stdio: starts a desktop program's server, matches answers by id
