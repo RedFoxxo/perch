@@ -86,6 +86,9 @@ Both versions and the SHA-256 of every downloaded file are in `src/fetch.rs`.
 5. Update the versions in `README.md` (the "measured against" line and the
    download table) and the changelog.
 
+The `upstream` workflow runs weekly and opens one issue, "Upstream: <program>
+<version> is out", when a pinned desktop program has a newer release.
+
 ## Measuring tools/list
 
 The tool list costs context on every request. Measure it after changing a
@@ -115,7 +118,9 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
    changelog, runs the CI checks on the tag, builds the five binaries and
    `perch.mcpb` (`mcpb/build.sh`), starts the bundle on Linux
    (`mcpb/smoke.sh`), publishes a GitHub Release with the files, `SHA256SUMS`
-   and the changelog section, moves `stable` to the release, then publishes
+   and the changelog section (with a GitHub build attestation for each file:
+   `gh attestation verify <file> --repo RedFoxxo/perch`), moves `stable` to
+   the release, then publishes
    `server.json` to the MCP Registry with the new version, bundle URL and
    checksum.
 4. `cargo publish` puts the crate `perch-mcp` on crates.io (needs the
@@ -159,9 +164,7 @@ irm https://raw.githubusercontent.com/RedFoxxo/perch/main/install.ps1 | iex
 Default folders: `~/.local/bin`, or `%LOCALAPPDATA%\Programs\perch` on
 Windows. `PERCH_VERSION`, `PERCH_INSTALL_DIR` and `PERCH_NO_MODIFY_PATH` are a
 contract with installers built on the scripts. CI runs both against the latest
-release on Linux, macOS and Windows, twice each. The job skips itself while
-the latest release has no `perch-linux-x64` (the npm-only 1.x releases):
-remove that step and its `if`s once 2.0.0 is out.
+release on Linux, macOS and Windows, twice each.
 
 ## Glama
 

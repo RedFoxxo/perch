@@ -13,8 +13,9 @@ it.
 perch is generic: it must not mention or depend on any other plugin, tool or
 company workflow.
 
-Status: version 2.0.0, the Rust rewrite of the TypeScript 1.1.0 with the same
-tools and answers. Released as one executable (GitHub Release binaries,
+Status: the Rust rewrite of the TypeScript 1.1.0 (2.0.0) with the same tools;
+the version is in `Cargo.toml`. Answers started as the TypeScript build's and
+have moved on since (see "Answers started as the TypeScript build's"). Released as one executable (GitHub Release binaries,
 install scripts, Claude Desktop bundle, crates.io `perch-mcp`); clients run
 `perch`. The desktop programs are not part of perch: it downloads one checked
 version on first use.
@@ -35,7 +36,8 @@ version on first use.
   that failed midway reports what already ran.
 - **Downloads are pinned and checked.** `src/fetch.rs` names one version of
   each desktop program and the SHA-256 of every file; nothing is run that
-  does not match.
+  does not match (open-computer-use's package is checked when it is
+  downloaded, computer-use-linux's files also before they first run).
 
 ## Stack
 
@@ -60,7 +62,7 @@ src/
                 (sudo, pkexec, or the host's dialog through Hyprland), and the JSON installers read. With
                 nothing missing it asks the desktop program what `read_status` asks (`tools::read::doctor`)
   mcp.rs        MCP over stdio by hand: initialize (2025-11-25 and earlier) or per-request _meta (2026-07-28), server/discover, ping, tools/list, tools/call. One tool call at a time
-                (they share a desktop and a session); exits when stdin closes
+                (they share a desktop and a session); notifications/cancelled drops the running call (no answer); exits when stdin closes
   backend.rs    the Backend trait: tools call it with computer-use-linux's tool names and argument shapes.
                 parse_result turns an MCP answer into ok/data/message/images; Unsupported for other systems
   client.rs     a minimal MCP client over stdio: starts a desktop program's server, matches answers by id
@@ -75,7 +77,9 @@ src/
                 open-computer-use's `op` command, one process per operation. Every request sets every gate
                 itself (`request()`), so the user's environment can't widen one. Compiled and tested everywhere
   fetch.rs      the pinned versions and SHA-256 of both desktop programs; downloads into PERCH_HOME
-                (data folder) on first use, written next to the target and renamed over it
+                (data folder) on first use, written next to the target and renamed over it. The data folder
+                must be the user's own; computer-use-linux's files are re-hashed once per process before
+                they run; old version folders are removed after a download
   upstream.rs   serde shapes of computer-use-linux's answers, only the fields perch reads
   tree.rs       a tree as indented lines `[e34 button "Save"]`; off-screen elements and unnamed containers left out
   png.rs        decodes and shrinks the PNGs open-computer-use returns, so Windows screenshots fit `max_edge`
@@ -92,9 +96,14 @@ tests/golden/   tools.json (the released tools/list), scenarios.json and transcr
 scripts/e2e-windows.mjs   drives a test app and Notepad through the built perch on a real Windows desktop (CI)
 ```
 
-## Answers match the TypeScript build
+## Answers started as the TypeScript build's
 
-Answers are text the model reads, and the port kept them. `src/js.rs` does
+Answers are text the model reads, and the port kept them; later releases changed
+some on purpose: failures are worded by `perch_terms` (2.2.1), `act_window`'s tree
+after an action is only the lines that changed (`read::changes`, `window_after`;
+2.3.0), a step's line says when the window came to the front, and `read_screenshot`
+repeats computer-use-linux's warnings. `DEVIATIONS` in `src/replay.rs` and the
+hand-edited recorded answers hold the difference. `src/js.rs` does
 what JavaScript did where Rust differs: number to text (`236`, not `236.0`),
 `Math.round` for screenshot points, lengths and cuts in UTF-16 units,
 `JSON.stringify` for quoted names. Use it for every number or cut that reaches

@@ -26,8 +26,8 @@ Releases are listed in [CHANGELOG.md](CHANGELOG.md).
 ## ✨ Why perch
 
 - 🤏 **Small in the context.** Five tools in 4.9 KB (~1,200 tokens) on every
-  request, and no server instructions. Measured against computer-use-linux
-  0.7.53 on the file manager Thunar:
+  request, and no server instructions. Measured on the file manager Thunar
+  against computer-use-linux 0.7.53 (the sizes shift a little between versions):
 
   | | computer-use-linux | perch |
   |---|---|---|
@@ -130,11 +130,17 @@ folder on your `PATH` and rename it to `perch` (`perch.exe` on Windows):
 
 On Linux and macOS, make it executable: `chmod +x perch`.
 
+Release files carry a GitHub build attestation: check one with
+`gh attestation verify perch-linux-x64 --repo RedFoxxo/perch` (the file you
+downloaded). The installer scripts check files against the release's
+`SHA256SUMS`, which catches a damaged download; the attestation also proves
+the file was built by this repository's release workflow.
+
 ### From source or Docker
 
 - 🦀 With Rust: `cargo install perch-mcp --locked` (the crate is `perch-mcp`;
   the program is `perch`), or
-  `cargo install --git https://github.com/RedFoxxo/perch --tag v2.0.0 --locked`.
+  `cargo install --git https://github.com/RedFoxxo/perch --tag v2.3.0 --locked`.
 - 🐳 Docker: `docker build -t perch .` in a clone. The image lists the tools,
   which is what MCP directories need; to control a desktop, install perch in
   that desktop's session.
@@ -152,8 +158,11 @@ it is used.
 | 🪟 Windows | open-computer-use 1.3.0 | 9 MB | `%LOCALAPPDATA%\perch` |
 | 🍎 macOS | open-computer-use 1.3.0 (its signed, notarized app, kept whole) | 9 MB | `~/.local/share/perch` |
 
-A new perch release may name a newer version; the old folder can then be
-deleted.
+A new perch release may name a newer version: perch then removes the old
+version's folder after it has downloaded the new one. On Linux and macOS
+the folder must belong to you (perch refuses to run programs from another
+user's folder and removes group and world write access from yours), and on
+Linux perch checks the program's SHA-256 again before it first starts it.
 
 ## 🧩 Requirements
 
@@ -169,6 +178,12 @@ deleted.
   ```sh
   perch setup-window-targeting
   ```
+
+  Since computer-use-linux 0.7.69 the extension answers only programs whose
+  name starts with `computer-use-linux` (perch's own do). Run the command
+  again after a perch update that moves to a newer version, and do not run it
+  with an older copy of the program: that overwrites the extension without
+  the check. `perch doctor` cannot tell an older extension from the current one.
 
 - 🪟 **Windows:** nothing else to install. Run perch in the signed-in desktop
   session, not over SSH or as a service.
@@ -224,7 +239,7 @@ nothing and says so. On Windows it reports no problems.
 | `gnome-extension-login` | The extension waits for your next login | By hand: log out and back in |
 | `packages` | `xdotool` (X11), `wtype`, `hyprctl` or `grim` (Hyprland, Sway and other wlroots desktops) not found | Installs them with pacman, apt or dnf |
 | `grim-version` | Hyprland: grim is older than 1.5 | By hand |
-| `uinput` | wlroots desktops: no access to `/dev/uinput` (the mouse) | Adds a udev rule and loads the module |
+| `uinput` | wlroots desktops: no access to `/dev/uinput` (the mouse) | Adds a udev rule and loads the module. The rule lets every program of the logged-in user write to `/dev/uinput`, i.e. send input anywhere on the desktop; it stays after perch is gone unless you run `perch fix --undo` |
 | `tesseract` | Optional: no OCR for apps that show no buttons | Installs it |
 | `blocked` | The desktop program reports another blocker (what `read_status` shows) | By hand |
 | `desktop-program` | The desktop program could not check the desktop | By hand |

@@ -17,6 +17,28 @@ server handshake.
   only computer-use-linux's own programs: run `perch setup-window-targeting`
   again and log out and in to install it.
 
+- **Cancelling a call works.** `notifications/cancelled` stops a running tool
+  call at its next step and sends no answer, as the protocol says; before, a
+  cancelled `act_window` kept driving the desktop. The `wait` steps of one
+  call may add up to 30 s at most.
+- **The agent hears upstream's warnings.** `read_window` says when
+  computer-use-linux could only give the first part of a tree and had no file
+  to hold the rest; `read_screenshot` repeats its notes about an off-screen
+  window and a replaced clipboard; an unfocused `type` or `key` step on
+  Linux outside Hyprland says "(the window came to the front)".
+- **The off-screen note counts every element** under a hidden one, not only
+  its root.
+- **The data folder is checked.** perch refuses a `PERCH_HOME` that belongs
+  to another user (and removes group and world write access from yours),
+  hashes computer-use-linux's files once before it first runs them (a changed
+  file is downloaded again), stops a download at 64 MB, and removes the
+  folders of older versions after a download.
+- `install.sh` runs `perch fetch` on macOS too and no longer says the platform
+  has no desktop program. A PNG header that asks for gigabytes is refused
+  before anything is allocated. Release files carry GitHub build attestations
+  (`gh attestation verify <file> --repo RedFoxxo/perch`), and a weekly job
+  opens an issue when a pinned desktop program has a newer release.
+
 ## 2.3.0 — 2026-12-11
 
 - **After an action, only what changed.** `act_window`'s tree (the default
