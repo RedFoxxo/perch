@@ -3086,7 +3086,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key q"
+              "text": "1 ok key q (the window came to the front)"
             }
           ]
         },
@@ -3227,7 +3227,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key q"
+              "text": "1 ok key q (the window came to the front)"
             }
           ]
         },
@@ -3573,7 +3573,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a\n2 refused click e5: read_window 7 first: e5 comes from its last read.\nStopped; steps 3–3 not run."
+              "text": "1 ok key a (the window came to the front)\n2 refused click e5: read_window 7 first: e5 comes from its last read.\nStopped; steps 3–3 not run."
             }
           ],
           "isError": true
@@ -4139,7 +4139,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key ctrl+l\n2 ok type (11 characters)\n3 ok key Return"
+              "text": "1 ok key ctrl+l (the window came to the front)\n2 ok type (11 characters) (the window came to the front)\n3 ok key Return (the window came to the front)"
             }
           ]
         },
@@ -4196,7 +4196,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key ctrl+s (background)\n2 ok type (0 characters)"
+              "text": "1 ok key ctrl+s (background)\n2 ok type (0 characters) (the window came to the front)"
             }
           ]
         },
@@ -4517,7 +4517,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key ctrl+l\n2 failed type (1 characters): Did not send input: the active keymap is not US. More detail.\nStopped; steps 3–3 not run."
+              "text": "1 ok key ctrl+l (the window came to the front)\n2 failed type (1 characters): Did not send input: the active keymap is not US. More detail.\nStopped; steps 3–3 not run."
             }
           ],
           "isError": true
@@ -4606,7 +4606,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a\n2 ok key b\n3 failed type (1 characters): Did not send input: the active keymap is not US. More detail.\nStopped; steps 4–6 not run."
+              "text": "1 ok key a (the window came to the front)\n2 ok key b (the window came to the front)\n3 failed type (1 characters): Did not send input: the active keymap is not US. More detail.\nStopped; steps 4–6 not run."
             }
           ],
           "isError": true
@@ -4667,7 +4667,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key ctrl+l\n2 unknown type (1 characters): the desktop server failed (MCP error -32000: Connection closed); this step may have run. Look before retrying.\nStopped; steps 3–3 not run."
+              "text": "1 ok key ctrl+l (the window came to the front)\n2 unknown type (1 characters): the desktop server failed (MCP error -32000: Connection closed); this step may have run. Look before retrying.\nStopped; steps 3–3 not run."
             }
           ],
           "isError": true
@@ -5605,7 +5605,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             }
           ]
         },
@@ -5638,7 +5638,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "text",
@@ -5682,7 +5682,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "image",
@@ -5754,7 +5754,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "text",
@@ -5798,7 +5798,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             }
           ]
         },
@@ -5830,7 +5830,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             }
           ]
         },
@@ -5871,7 +5871,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "text",
@@ -5915,7 +5915,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             }
           ]
         },
@@ -5958,7 +5958,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "text",
@@ -6003,7 +6003,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key a"
+              "text": "1 ok key a (the window came to the front)"
             },
             {
               "type": "text",
@@ -6127,7 +6127,7 @@
           "content": [
             {
               "type": "text",
-              "text": "1 ok key q"
+              "text": "1 ok key q (the window came to the front)"
             }
           ]
         },

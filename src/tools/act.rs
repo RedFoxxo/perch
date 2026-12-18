@@ -689,11 +689,18 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
                 if matches!(step, Step::Focus) {
                     run.focused = true;
                 }
+                let unfocused_keys = matches!(
+                    step,
+                    Step::Type { focused: false, .. } | Step::Key { focused: false, .. }
+                );
                 let note = res.and_then(|r| {
                     r.note.or_else(|| {
-                        r.message
-                            .contains("send_key_state")
-                            .then(|| "background".to_string())
+                        if r.message.contains("send_key_state") {
+                            Some("background".to_string())
+                        } else {
+                            // computer-use-linux outside Hyprland: it focuses the window to send keys.
+                            unfocused_keys.then(|| "the window came to the front".to_string())
+                        }
                     })
                 });
                 lines.push(match note {
