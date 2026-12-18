@@ -3,7 +3,7 @@ name: release
 # Pushing a tag vX.Y.Z publishes perch X.Y.Z: the checks run on the tagged
 # commit, each binary is built on its own system, and a GitHub Release gets the
 # binaries, SHA256SUMS and the version's changelog section. Asset names are a
-# contract with installers (the Mamami plugin downloads them): never rename them.
+# contract with installers that download them: never rename them.
 on:
   push:
     tags: ['v*']
@@ -100,6 +100,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -109,6 +111,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # Verify with: gh attestation verify <file> --repo RedFoxxo/perch
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            dist/perch-*
+            dist/perch.mcpb
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
