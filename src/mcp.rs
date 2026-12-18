@@ -425,4 +425,46 @@ mod tests {
         drop(client_out);
         server.await.unwrap();
     }
+
+    struct Panics;
+
+    impl crate::backend::Backend for Panics {
+        fn call<'a>(
+            &'a self,
+            _tool: &'a str,
+            _args: Value,
+        ) -> crate::backend::BoxFuture<'a, Result<crate::backend::BackendResult, String>> {
+            panic!("boom");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_tool_that_panics_answers_that_call_with_an_error_and_the_next_call_still_works() {
+        let input = [
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_windows"}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_windows"}}),
+        ]
+        .map(|m| format!("{m}\n"))
+        .concat();
+        let (mut client_out, stdin) = tokio::io::duplex(1 << 16);
+        let (output, written) = tokio::io::duplex(1 << 20);
+        let ctx = Arc::new(Ctx {
+            backend: Arc::new(Panics),
+        });
+        let served = tokio::spawn(serve_on(stdin, output, ctx, Arc::new(OnceLock::new())));
+        client_out.write_all(input.as_bytes()).await.unwrap();
+        let mut answers = BufReader::new(written).lines();
+        for id in [1, 2] {
+            let line = answers.next_line().await.unwrap().unwrap();
+            let answer: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(answer["id"], id);
+            assert_eq!(answer["result"]["isError"], true);
+            assert_eq!(
+                answer["result"]["content"][0]["text"],
+                "perch: internal error"
+            );
+        }
+        drop(client_out);
+        served.await.unwrap();
+    }
 }
