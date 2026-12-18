@@ -366,17 +366,16 @@ async fn check_window(
     let Some(now) = now else {
         return Ok(Err(format!("window {name} is gone; call read_windows.")));
     };
-    if let Some(known) = session.windows.get(&key(window)) {
-        if known.app_id != now.app_id || known.pid != now.pid {
-            let app = |w: &crate::upstream::Window| {
-                w.app_id.clone().unwrap_or_else(|| "another app".into())
-            };
-            return Ok(Err(format!(
-                "window {name} was {} and is now {}: the first one closed and its id was reused. Call read_windows.",
-                app(known),
-                app(&now)
-            )));
-        }
+    if let Some(known) = session.windows.get(&key(window))
+        && (known.app_id != now.app_id || known.pid != now.pid)
+    {
+        let app =
+            |w: &crate::upstream::Window| w.app_id.clone().unwrap_or_else(|| "another app".into());
+        return Ok(Err(format!(
+            "window {name} was {} and is now {}: the first one closed and its id was reused. Call read_windows.",
+            app(known),
+            app(&now)
+        )));
     }
     session.windows.insert(key(window), now);
     Ok(Ok(()))

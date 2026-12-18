@@ -64,10 +64,10 @@ impl Linux {
 
     async fn start(&self) -> Result<Client, String> {
         let mut command = program().await?;
-        if let Some(name) = self.agent_name.get().filter(|n| !n.is_empty()) {
-            if std::env::var_os("COMPUTER_USE_LINUX_AGENT_NAME").is_none_or(|v| v.is_empty()) {
-                command.env("COMPUTER_USE_LINUX_AGENT_NAME", name);
-            }
+        if let Some(name) = self.agent_name.get().filter(|n| !n.is_empty())
+            && std::env::var_os("COMPUTER_USE_LINUX_AGENT_NAME").is_none_or(|v| v.is_empty())
+        {
+            command.env("COMPUTER_USE_LINUX_AGENT_NAME", name);
         }
         client::start(command, "computer-use-linux").await
     }

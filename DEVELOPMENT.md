@@ -5,7 +5,7 @@ before changing behaviour.
 
 ## Commands
 
-perch is a Rust crate (stable Rust, 1.85 or newer).
+perch is a Rust crate (stable Rust, 1.89 or newer).
 
 ```sh
 cargo fmt --check

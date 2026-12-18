@@ -613,10 +613,10 @@ async fn look() -> (Probe, Result<Vec<Need>, &'static str>) {
     let mut found = needs(&probe);
     if let Ok(needs) = &mut found {
         // A missing item above already explains what the desktop program would report.
-        if needs.iter().all(|n| n.optional) {
-            if let Some(blocked) = ask_desktop_program().await {
-                needs.insert(0, blocked);
-            }
+        if needs.iter().all(|n| n.optional)
+            && let Some(blocked) = ask_desktop_program().await
+        {
+            needs.insert(0, blocked);
         }
     }
     (probe, found)

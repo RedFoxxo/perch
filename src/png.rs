@@ -164,7 +164,7 @@ fn shrink(rgb: &[u8], w: usize, h: usize, ow: usize, oh: usize) -> Vec<u8> {
             let (x0, x1) = span(w, ow, ox);
             let mut sum = [0u64; 3];
             for y in y0..y1 {
-                for px in rgb[(y * w + x0) * 3..(y * w + x1) * 3].chunks_exact(3) {
+                for px in rgb[(y * w + x0) * 3..(y * w + x1) * 3].as_chunks::<3>().0 {
                     for (s, v) in sum.iter_mut().zip(px) {
                         *s += u64::from(*v);
                     }

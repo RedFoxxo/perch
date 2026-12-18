@@ -39,7 +39,7 @@ version on first use.
 
 ## Stack
 
-Rust (edition 2024, stable, 1.85 or newer): `tokio` (current-thread runtime),
+Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime),
 `serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
 `ring` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
 package), `tar`, `base64`. No MCP SDK: `src/mcp.rs` serves the protocol by
