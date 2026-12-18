@@ -53,6 +53,8 @@ const OPEN_COMPUTER_USE_PACKAGE: Asset = (
 
 /// A download that receives nothing for this long is stalled.
 const IDLE: Duration = Duration::from_secs(30);
+/// The biggest file perch downloads is open-computer-use's package (about 9 MB); more than this is not it.
+const MAX_DOWNLOAD: u64 = 64 * 1024 * 1024;
 
 /// Where perch keeps the programs: `PERCH_HOME`, else the user's data folder.
 pub fn data_dir() -> Result<PathBuf, String> {
@@ -82,9 +84,25 @@ fn hex(bytes: &[u8]) -> String {
 
 /// Downloads `url` and checks it against `sha256`.
 async fn download(url: &str, sha256: &str) -> Result<Vec<u8>, String> {
+    download_within(url, sha256, MAX_DOWNLOAD, IDLE).await
+}
+
+/// `download` with its limits: at most `max` bytes, and no pause longer than `idle`.
+async fn download_within(
+    url: &str,
+    sha256: &str,
+    max: u64,
+    idle: Duration,
+) -> Result<Vec<u8>, String> {
     let failed = |why: String| format!("could not download {url}: {why}");
+    let too_big = || {
+        failed(format!(
+            "the file is larger than {} MB",
+            max / (1024 * 1024)
+        ))
+    };
     let client = reqwest::Client::builder()
-        .connect_timeout(IDLE)
+        .connect_timeout(idle)
         .user_agent(concat!("perch/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| failed(e.to_string()))?;
@@ -96,13 +114,21 @@ async fn download(url: &str, sha256: &str) -> Result<Vec<u8>, String> {
     if !response.status().is_success() {
         return Err(failed(format!("HTTP {}", response.status().as_u16())));
     }
+    if response.content_length().is_some_and(|length| length > max) {
+        return Err(too_big());
+    }
     let mut body = Vec::new();
     loop {
-        match tokio::time::timeout(IDLE, response.chunk()).await {
-            Err(_) => return Err(failed(format!("no data for {} s", IDLE.as_secs()))),
+        match tokio::time::timeout(idle, response.chunk()).await {
+            Err(_) => return Err(failed(format!("no data for {} s", idle.as_secs_f64()))),
             Ok(Err(e)) => return Err(failed(e.to_string())),
             Ok(Ok(None)) => break,
-            Ok(Ok(Some(chunk))) => body.extend_from_slice(&chunk),
+            Ok(Ok(Some(chunk))) => {
+                if (body.len() + chunk.len()) as u64 > max {
+                    return Err(too_big());
+                }
+                body.extend_from_slice(&chunk);
+            }
         }
     }
     let actual = hex(ring::digest::digest(&ring::digest::SHA256, &body).as_ref());
@@ -132,11 +158,90 @@ fn place(bytes: &[u8], destination: &Path) -> Result<(), String> {
     })
 }
 
+/// The folder of one version of a desktop program, created if need be. perch runs what is in it,
+/// so on Unix the data folder and this one must be the user's own and not writable by others.
 fn folder(name: &str, version: &str) -> Result<PathBuf, String> {
-    let dir = data_dir()?.join(format!("{name}-{version}"));
+    let data = data_dir()?;
+    let dir = data.join(format!("{name}-{version}"));
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    #[cfg(unix)]
+    for private in [&data, &dir] {
+        keep_private(private)?;
+    }
     Ok(dir)
+}
+
+/// Refuses a folder that belongs to someone else (they could plant a program there), and
+/// takes write access away from group and world on one that is the user's own.
+#[cfg(unix)]
+fn keep_private(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let failed = |e: std::io::Error| format!("could not check {}: {e}", dir.display());
+    let meta = std::fs::metadata(dir).map_err(failed)?;
+    // A file made here belongs to the user running perch, whatever the folder says.
+    let probe = dir.join(format!(".owner-check-{}", std::process::id()));
+    std::fs::write(&probe, b"").map_err(failed)?;
+    let mine = std::fs::metadata(&probe).map(|m| m.uid());
+    let _ = std::fs::remove_file(&probe);
+    if mine.map_err(failed)? != meta.uid() {
+        return Err(format!(
+            "{} belongs to another user: perch would run programs from it. Set PERCH_HOME to a folder of your own.",
+            dir.display()
+        ));
+    }
+    if meta.mode() & 0o022 != 0 {
+        let closed = meta.mode() & 0o7755;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(closed)).map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// Programs already checked by this process: the check reads every byte, once is enough.
+static VERIFIED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether the file at `path` is the one pinned as `sha256`. perch runs what is in its folder,
+/// and a file there may have been replaced since the download that checked it.
+fn is_pinned(path: &Path, sha256: &str) -> bool {
+    if VERIFIED.lock().unwrap().iter().any(|p| p == path) {
+        return true;
+    }
+    let matches = std::fs::read(path).is_ok_and(|bytes| {
+        hex(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref()) == sha256
+    });
+    if matches {
+        VERIFIED.lock().unwrap().push(path.to_path_buf());
+    }
+    matches
+}
+
+/// Removes the folders of other versions of `name` from `data`, after a download of `keep` worked.
+fn prune_old_versions(data: &Path, name: &str, keep: &str) {
+    let Ok(entries) = std::fs::read_dir(data) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let file = entry.file_name();
+        let Some(version) = file
+            .to_str()
+            .and_then(|f| f.strip_prefix(name))
+            .and_then(|f| f.strip_prefix('-'))
+        else {
+            continue;
+        };
+        let is_version =
+            !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+        if is_version && version != keep && entry.path().is_dir() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// `prune_old_versions` in perch's own data folder.
+fn prune(name: &str, keep: &str) {
+    if let Ok(data) = data_dir() {
+        prune_old_versions(&data, name, keep);
+    }
 }
 
 pub struct LinuxPrograms {
@@ -168,7 +273,12 @@ pub async fn computer_use_linux() -> Result<LinuxPrograms, String> {
         cosmic_helper: dir.join("computer-use-linux-cosmic"),
         indicator: dir.join("computer-use-linux-indicator"),
     };
-    if programs.main.exists() {
+    let files = [&programs.main, &programs.cosmic_helper, &programs.indicator];
+    if files
+        .iter()
+        .zip([0, 1, 2])
+        .all(|(file, index)| file.exists() && is_pinned(file, LINUX_ASSETS[index].1))
+    {
         return Ok(programs);
     }
     eprintln!(
@@ -186,7 +296,10 @@ pub async fn computer_use_linux() -> Result<LinuxPrograms, String> {
             &download(&format!("{base}/{name}"), sha256).await?,
             destination,
         )?;
+        // Just checked: this process need not read it again.
+        VERIFIED.lock().unwrap().push(destination.clone());
     }
+    prune("computer-use-linux", COMPUTER_USE_LINUX);
     eprintln!("perch: computer-use-linux {COMPUTER_USE_LINUX} is ready");
     Ok(programs)
 }
@@ -313,6 +426,7 @@ pub async fn open_computer_use_app() -> Result<PathBuf, String> {
     );
     let package = open_computer_use_package().await?;
     place_folder(&unpack_folder(&package, MACOS_APP)?, &app)?;
+    prune("open-computer-use", OPEN_COMPUTER_USE);
     eprintln!("perch: open-computer-use {OPEN_COMPUTER_USE} is ready");
     Ok(program)
 }
@@ -340,6 +454,7 @@ pub async fn open_computer_use() -> Result<PathBuf, String> {
         )?,
         &exe,
     )?;
+    prune("open-computer-use", OPEN_COMPUTER_USE);
     eprintln!("perch: open-computer-use {OPEN_COMPUTER_USE} is ready");
     Ok(exe)
 }
@@ -465,6 +580,162 @@ mod tests {
         place(b"two", &program).unwrap();
         assert_eq!(std::fs::read(&program).unwrap(), b"two");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Serves `response` (a whole HTTP response) to each connection on a local port; `stall` keeps the
+    /// connection open afterwards. The URL of its one file.
+    fn serve(responses: Vec<Vec<u8>>, stall: bool) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for response in responses {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let mut request = [0; 2048];
+                let _ = stream.read(&mut request);
+                let _ = stream.write_all(&response);
+                if stall {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+            }
+        });
+        format!("http://127.0.0.1:{port}/file")
+    }
+
+    fn ok(body: &[u8]) -> Vec<u8> {
+        let mut response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        response.extend_from_slice(body);
+        response
+    }
+
+    fn sha256_of(bytes: &[u8]) -> String {
+        hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
+    }
+
+    #[tokio::test]
+    async fn a_download_is_used_only_when_it_matches_its_checksum() {
+        crate::install_tls();
+        let url = serve(vec![ok(b"program"), ok(b"program"), ok(b"program")], false);
+        let sum = sha256_of(b"program");
+        assert_eq!(
+            download_within(&url, &sum, 1024, IDLE).await.unwrap(),
+            b"program"
+        );
+        let wrong = download_within(&url, &sha256_of(b"other"), 1024, IDLE)
+            .await
+            .unwrap_err();
+        assert!(wrong.contains("is not the file perch expects"), "{wrong}");
+        assert!(wrong.contains("nothing was installed"), "{wrong}");
+        // Over the size cap, by its Content-Length and no further than that.
+        let big = download_within(&url, &sum, 3, IDLE).await.unwrap_err();
+        assert!(big.contains("is larger than"), "{big}");
+    }
+
+    #[tokio::test]
+    async fn a_download_says_what_went_wrong() {
+        crate::install_tls();
+        let missing = serve(
+            vec![
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_vec(),
+            ],
+            false,
+        );
+        let error = download_within(&missing, "x", 1024, IDLE)
+            .await
+            .unwrap_err();
+        assert!(error.ends_with("HTTP 404"), "{error}");
+        // A body with no Content-Length is cut at the cap too.
+        let streamed = serve(
+            vec![b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n0123456789".to_vec()],
+            false,
+        );
+        let error = download_within(&streamed, "x", 4, IDLE).await.unwrap_err();
+        assert!(error.contains("is larger than"), "{error}");
+        // The server sends the headers and then nothing.
+        let stalled = serve(
+            vec![b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nab".to_vec()],
+            true,
+        );
+        let error = download_within(&stalled, "x", 1024, Duration::from_millis(200))
+            .await
+            .unwrap_err();
+        assert!(error.contains("no data for"), "{error}");
+        // A redirect is followed, as GitHub's release downloads need.
+        let target = serve(vec![ok(b"moved")], false);
+        let redirect = serve(
+            vec![format!("HTTP/1.1 302 Found\r\nLocation: {target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()],
+            false,
+        );
+        let body = download_within(&redirect, &sha256_of(b"moved"), 1024, IDLE).await;
+        assert_eq!(body.unwrap(), b"moved");
+    }
+
+    #[test]
+    fn a_program_in_the_data_folder_runs_only_when_it_is_the_pinned_one() {
+        let dir = std::env::temp_dir().join(format!("perch-pinned-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let program = dir.join("program");
+        std::fs::write(&program, b"genuine").unwrap();
+        assert!(is_pinned(&program, &sha256_of(b"genuine")));
+        let planted = dir.join("planted");
+        std::fs::write(&planted, b"planted").unwrap();
+        assert!(!is_pinned(&planted, &sha256_of(b"genuine")));
+        assert!(!is_pinned(&dir.join("missing"), &sha256_of(b"genuine")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_data_folder_is_taken_back_from_group_and_world_writing() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("perch-private-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        keep_private(&dir).unwrap();
+        let mode = std::fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(mode & 0o022, 0);
+        assert_eq!(mode & 0o700, 0o700);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn old_versions_of_a_program_are_removed_and_nothing_else() {
+        let dir = std::env::temp_dir().join(format!("perch-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let names = [
+            "computer-use-linux-0.7.53",
+            "computer-use-linux-0.7.68",
+            "computer-use-linux-0.7.72",
+            "computer-use-linux-notes",
+            "open-computer-use-1.2.0",
+        ];
+        for name in names {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        std::fs::write(dir.join("computer-use-linux-0.7.1"), b"a file").unwrap();
+        prune_old_versions(&dir, "computer-use-linux", "0.7.72");
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "computer-use-linux-0.7.1",
+                "computer-use-linux-0.7.72",
+                "computer-use-linux-notes",
+                "open-computer-use-1.2.0",
+            ]
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

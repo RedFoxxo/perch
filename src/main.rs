@@ -82,7 +82,7 @@ async fn main() -> ExitCode {
 /// lacking post-quantum key exchange, which downloads checked against a SHA-256 written in
 /// perch do not depend on.
 #[allow(deprecated)]
-fn install_tls() {
+pub(crate) fn install_tls() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         rustls::crypto::ring::default_provider()
