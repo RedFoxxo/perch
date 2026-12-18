@@ -60,10 +60,21 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    /// The element and everything under it.
+    fn subtree_size(&self, node: &TreeNode) -> usize {
+        1 + self
+            .children
+            .get(&Some(node.index))
+            .into_iter()
+            .flatten()
+            .map(|child| self.subtree_size(child))
+            .sum::<usize>()
+    }
+
     fn visit(&mut self, node: &TreeNode, depth: usize) {
         let has = |state: &str| node.states.iter().flatten().any(|s| s == state);
         if node.role != "application" && node.role != "frame" && !has("showing") {
-            self.hidden += 1;
+            self.hidden += self.subtree_size(node);
             return;
         }
         let name = node.name.as_deref().filter(|n| !n.is_empty());
@@ -210,6 +221,23 @@ mod tests {
         assert_eq!(
             format_tree(&nodes),
             "[e0 standard window Notes]\n [e1 button Save disabled]\n [e2 text field Title, Value: Shopping editable] \"milk\""
+        );
+    }
+
+    #[test]
+    fn counts_every_element_under_a_hidden_one() {
+        let nodes: Vec<TreeNode> = serde_json::from_str(
+            r#"[
+                { "index": 0, "role": "frame", "name": "Files", "states": ["showing"] },
+                { "index": 1, "parent_index": 0, "role": "panel", "name": "Sidebar", "states": [] },
+                { "index": 2, "parent_index": 1, "role": "button", "name": "Home", "states": ["showing"] },
+                { "index": 3, "parent_index": 1, "role": "button", "name": "Trash", "states": ["showing"] }
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            format_tree(&nodes),
+            "[e0 frame \"Files\" disabled]\n(3 off-screen elements left out)"
         );
     }
 
