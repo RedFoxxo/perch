@@ -238,6 +238,9 @@ fn step(value: &Value, path: String) -> Result<Step, String> {
     })
 }
 
+/// The waits of one call together: calls run one at a time, so a long one holds up every other.
+const MAX_WAIT_MS: u64 = 30_000;
+
 pub fn parse(args: &Args) -> Result<Request, String> {
     args.only(&["window", "steps", "then"])?;
     let window = args.required_number("window")?;
@@ -250,11 +253,20 @@ pub fn parse(args: &Args) -> Result<Request, String> {
     if list.len() > 20 {
         return Err("steps: takes at most 20 steps".into());
     }
-    let steps = list
+    let steps: Vec<Step> = list
         .iter()
         .enumerate()
         .map(|(i, s)| step(s, format!("steps.{i}")))
         .collect::<Result<_, _>>()?;
+    let waited: u64 = steps
+        .iter()
+        .map(|s| if let Step::Wait(ms) = s { *ms } else { 0 })
+        .sum();
+    if waited > MAX_WAIT_MS {
+        return Err(format!(
+            "steps: the waits add up to {waited} ms; at most {MAX_WAIT_MS} ms in one call (split it, or read in between)."
+        ));
+    }
     let then = match args.choice("then", &["tree", "screenshot", "none"])? {
         Some("tree") => Some(Then::Tree),
         Some("screenshot") => Some(Then::Screenshot),
@@ -773,7 +785,22 @@ fn perch_terms(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::perch_terms;
+    use super::{Args, parse, perch_terms};
+    use serde_json::json;
+
+    #[test]
+    fn waits_in_one_call_are_capped_before_anything_is_sent() {
+        let request = |waits: &[u64]| {
+            let steps: Vec<_> = waits.iter().map(|ms| json!({ "wait": ms })).collect();
+            let args = json!({ "window": 7, "steps": steps });
+            parse(&Args::new(args.as_object().unwrap())).map(|_| ())
+        };
+        assert!(request(&[10_000, 10_000, 10_000]).is_ok());
+        assert_eq!(
+            request(&[10_000, 10_000, 10_000, 1]).unwrap_err(),
+            "steps: the waits add up to 30001 ms; at most 30000 ms in one call (split it, or read in between)."
+        );
+    }
 
     #[test]
     fn the_desktop_programs_reason_is_told_in_perchs_words() {

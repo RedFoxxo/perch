@@ -1,15 +1,18 @@
 //! MCP over stdio: one JSON-RPC message per line. perch only serves tools, so it answers
-//! `initialize`, `server/discover`, `ping`, `tools/list` and `tools/call`.
+//! `initialize`, `server/discover`, `ping`, `tools/list` and `tools/call`. A
+//! `notifications/cancelled` for a running call stops it, and that call gets no answer.
 //!
 //! Both eras of the protocol are served. A client of 2025-11-25 or earlier opens with
 //! `initialize`; a client of 2026-07-28 or later sends no handshake and names its version in
 //! each request's `_meta`, and gets `resultType`, the server's identity and cache hints back.
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{Mutex, mpsc, oneshot};
+use tokio::task::AbortHandle;
 
 use crate::tools::{self, Ctx, Session};
 
@@ -87,6 +90,8 @@ async fn serve_on(
     let listed = tools::list();
     // One call at a time: they share one desktop, one tree snapshot and one pointer.
     let session = Arc::new(Mutex::new(Session::default()));
+    // The tool calls still running, by request id, for `notifications/cancelled`.
+    let running: Arc<std::sync::Mutex<HashMap<String, AbortHandle>>> = Arc::default();
     let (out, mut lines_out) = mpsc::unbounded_channel::<String>();
     let (closed, mut stdin_closed) = oneshot::channel::<()>();
     let writer = tokio::spawn(async move {
@@ -123,6 +128,15 @@ async fn serve_on(
             let _ = out.send(error(Value::Null, -32700, "Parse error"));
             continue;
         };
+        if message.get("method").and_then(Value::as_str) == Some("notifications/cancelled")
+            && let Some(asked) = message.pointer("/params/requestId")
+        {
+            // Dropping the call's future stops it at its next await: no further step is sent.
+            if let Some(call) = running.lock().unwrap().remove(&asked.to_string()) {
+                call.abort();
+            }
+            continue;
+        }
         // Notifications (no id) and the client's answers (no method) need nothing back.
         let (Some(method), Some(id)) = (
             message.get("method").and_then(Value::as_str),
@@ -208,15 +222,26 @@ async fn serve_on(
                 };
                 let args = params.get("arguments").cloned().unwrap_or(Value::Null);
                 let (ctx, session, out) = (ctx.clone(), session.clone(), out.clone());
+                // A panic in one tool answers that call with an error instead of leaving it unanswered.
+                let run = tokio::spawn(async move {
+                    let mut session = session.lock().await;
+                    tools::call(&ctx, &mut session, &name, &args).await
+                });
+                let call_key = id.to_string();
+                running
+                    .lock()
+                    .unwrap()
+                    .insert(call_key.clone(), run.abort_handle());
+                let running = running.clone();
                 tokio::spawn(async move {
-                    // A panic in one tool answers that call with an error instead of leaving it unanswered.
-                    let run = tokio::spawn(async move {
-                        let mut session = session.lock().await;
-                        tools::call(&ctx, &mut session, &name, &args).await
-                    });
-                    let result = run
-                        .await
-                        .unwrap_or_else(|_| tools::failure("perch: internal error"));
+                    let result = run.await;
+                    running.lock().unwrap().remove(&call_key);
+                    let result = match result {
+                        Ok(result) => result,
+                        // Cancelled by the client: the spec wants no answer.
+                        Err(e) if e.is_cancelled() => return,
+                        Err(_) => tools::failure("perch: internal error"),
+                    };
                     let result = if modern {
                         stateless(result.to_json())
                     } else {
@@ -339,5 +364,66 @@ mod tests {
         assert!(answers[0]["result"]["tools"].is_array());
         assert!(answers[0]["result"].get("resultType").is_none());
         assert_eq!(answers[1]["result"], json!({}));
+    }
+
+    /// Answers `list_windows` with one window and records every call it gets.
+    struct Recorder {
+        calls: std::sync::Mutex<Vec<String>>,
+        listed: tokio::sync::Notify,
+    }
+
+    impl crate::backend::Backend for Recorder {
+        fn call<'a>(
+            &'a self,
+            tool: &'a str,
+            _args: Value,
+        ) -> crate::backend::BoxFuture<'a, Result<crate::backend::BackendResult, String>> {
+            Box::pin(async move {
+                self.calls.lock().unwrap().push(tool.to_string());
+                if tool == "list_windows" {
+                    self.listed.notify_one();
+                }
+                Ok(crate::backend::parse_result(&json!({ "content": [{
+                    "type": "text",
+                    "text": json!({ "windows": [{ "window_id": 7, "app_id": "app", "pid": 1 }] }).to_string(),
+                }] })))
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_act_window_stops_between_steps_and_gets_no_answer() {
+        let recorder = Arc::new(Recorder {
+            calls: Default::default(),
+            listed: Default::default(),
+        });
+        let ctx = Arc::new(Ctx {
+            backend: recorder.clone(),
+        });
+        let (client_out, input) = tokio::io::duplex(1 << 16);
+        let (output, client_in) = tokio::io::duplex(1 << 16);
+        let server = tokio::spawn(serve_on(input, output, ctx, Arc::new(OnceLock::new())));
+        let (mut client_out, mut answers) = (client_out, BufReader::new(client_in).lines());
+        let mut send = async |message: Value| {
+            client_out
+                .write_all(format!("{message}\n").as_bytes())
+                .await
+                .unwrap();
+        };
+        send(json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"act_window","arguments":{
+            "window": 7, "steps": [{ "wait": 500 }, { "focus": true }], "then": "none" }}})).await;
+        recorder.listed.notified().await;
+        send(json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5}}))
+            .await;
+        // The wait would have ended by now; the step after it must not be sent.
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+        send(json!({"jsonrpc":"2.0","id":6,"method":"ping"})).await;
+        let answer: Value =
+            serde_json::from_str(&answers.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(answer["id"], 6, "the cancelled call was answered: {answer}");
+        assert_eq!(*recorder.calls.lock().unwrap(), ["list_windows"]);
+        drop(send);
+        drop(client_out);
+        server.await.unwrap();
     }
 }
