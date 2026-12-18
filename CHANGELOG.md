@@ -6,6 +6,9 @@ server handshake.
 
 ## Unreleased
 
+- TLS prefers post-quantum key exchange (X25519MLKEM768) with aws-lc-rs instead
+  of ring. Linux release binary: 3.88 MB before, 6.03 MB after. Building from source needs a C
+  compiler (static musl builds: musl-gcc).
 - MCP layer moved to the shared `mcp-den` crate; no change for clients.
 - **`wait_for` and `expect` steps in `act_window`.** `wait_for` reads the
   window's tree inside perch until an element (`button "Save"`, or

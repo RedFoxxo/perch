@@ -42,8 +42,8 @@ version on first use.
 ## Stack
 
 Rust (edition 2024, stable, 1.89 or newer): `tokio` (current-thread runtime),
-`mcp-den` (the MCP stdio layer shared with the other servers), `serde`/`serde_json`, `reqwest` with rustls and ring (the first-use download),
-`ring` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
+`mcp-den` (the MCP stdio layer shared with the other servers), `serde`/`serde_json`, `reqwest` with rustls and aws-lc-rs (the first-use download),
+`aws-lc-rs` (SHA-256), `flate2` (PNG data, the gzip of open-computer-use's
 package), `tar`, `base64`. No MCP SDK: `mcp-den` serves the protocol and `src/client.rs` is a minimal client for the desktop programs that are MCP
 servers (computer-use-linux, open-computer-use's macOS app). Add a
 crate only for a concrete need these cannot meet.

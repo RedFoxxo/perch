@@ -230,7 +230,8 @@ fn digest(content: &mut Value) {
         if block["type"] == json!("image") {
             let png = STANDARD.decode(block["data"].as_str().unwrap()).unwrap();
             let (width, height) = png_size(&png).unwrap();
-            let sha256 = ring::digest::digest(&ring::digest::SHA256, &decode_png(&png).unwrap());
+            let sha256 =
+                aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &decode_png(&png).unwrap());
             let hex: String = sha256.as_ref().iter().map(|b| format!("{b:02x}")).collect();
             *block = json!({ "type": "image", "mimeType": block["mimeType"], "size": [width, height], "sha256": hex });
         }

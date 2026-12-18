@@ -131,7 +131,7 @@ async fn download_within(
             }
         }
     }
-    let actual = hex(ring::digest::digest(&ring::digest::SHA256, &body).as_ref());
+    let actual = hex(aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &body).as_ref());
     if actual != sha256 {
         return Err(format!(
             "{url} is not the file perch expects (SHA-256 {actual}, expected {sha256}); nothing was installed."
@@ -207,7 +207,7 @@ fn is_pinned(path: &Path, sha256: &str) -> bool {
         return true;
     }
     let matches = std::fs::read(path).is_ok_and(|bytes| {
-        hex(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref()) == sha256
+        hex(aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &bytes).as_ref()) == sha256
     });
     if matches {
         VERIFIED.lock().unwrap().push(path.to_path_buf());
@@ -616,7 +616,7 @@ mod tests {
     }
 
     fn sha256_of(bytes: &[u8]) -> String {
-        hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
+        hex(aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, bytes).as_ref())
     }
 
     #[tokio::test]

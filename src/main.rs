@@ -78,14 +78,11 @@ async fn main() -> ExitCode {
     }
 }
 
-/// ring builds for every release target with only a C compiler. rustls marks it deprecated for
-/// lacking post-quantum key exchange, which downloads checked against a SHA-256 written in
-/// perch do not depend on.
-#[allow(deprecated)]
+/// aws-lc-rs as rustls's provider: its first key exchange is the post-quantum X25519MLKEM768.
 pub(crate) fn install_tls() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        rustls::crypto::ring::default_provider()
+        rustls::crypto::aws_lc_rs::default_provider()
             .install_default()
             .expect("no other TLS provider is installed");
     });
@@ -182,5 +179,17 @@ async fn setup(command: &str) -> bool {
             print!("{stdout}");
             output.status.success()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tls_provider_prefers_post_quantum_key_exchange() {
+        let provider = rustls::crypto::aws_lc_rs::default_provider();
+        assert_eq!(
+            provider.kx_groups[0].name(),
+            rustls::NamedGroup::X25519MLKEM768
+        );
     }
 }

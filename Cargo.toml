@@ -22,14 +22,14 @@ path = "src/main.rs"
 base64 = "0.23"
 # PNG data (zlib) and open-computer-use's package (gzip), in Rust: nothing to link.
 flate2 = "1"
-# ring instead of reqwest's default aws-lc-rs: it builds for every release target with
-# nothing but a C compiler (no cmake or NASM), including static musl Linux builds.
+# TLS with rustls on aws-lc-rs, which offers post-quantum key exchange (X25519MLKEM768).
+# Static musl builds need musl-gcc as the C compiler (see release.yml).
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
 # The MCP layer (protocol eras, cancellation, panic safety) shared with the other servers.
 mcp-den = "0.1"
-# SHA-256 of the downloaded desktop programs; rustls already builds it.
-ring = "0.17"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# SHA-256 of the downloaded desktop programs; rustls builds it already.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # open-computer-use is published as an npm package file; perch takes one program out of it.

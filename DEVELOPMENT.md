@@ -14,6 +14,10 @@ cargo test                # unit tests and the replay: no desktop, no network
 cargo build --release     # target/release/perch
 ```
 
+TLS and SHA-256 come from aws-lc-rs, which compiles C: a C compiler is needed. Static musl
+builds need `musl-gcc` (`musl-tools`) with `CC_<target>=musl-gcc`; clang with the host's glibc
+headers fails to link (`__isoc23_sscanf`).
+
 Run them before every commit. CI (`.github/workflows/ci.yml`) runs the same on
 every push to `main` and `stable` and on pull requests, with `cargo test` on
 Linux, macOS and Windows.
