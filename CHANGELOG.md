@@ -4,6 +4,13 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
+## Unreleased
+
+- After a `wait_for` or `expect` step, an e-ref could act on another element:
+  the wait's read renumbered the tree without showing it. Such a ref is now
+  refused before anything is sent, unless it is still the element in the tree
+  you saw.
+
 ## 2.4.0 — 2026-12-18
 
 - TLS prefers post-quantum key exchange (X25519MLKEM768) with aws-lc-rs instead

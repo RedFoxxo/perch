@@ -110,10 +110,20 @@ pub async fn window(window: f64, ctx: &Ctx, session: &mut Session) -> Result<Too
             .iter()
             .filter_map(|n| Some((n.index, n.actions.clone().filter(|a| !a.is_empty())?)))
             .collect();
+        let elements = nodes
+            .iter()
+            .map(|n| {
+                // Elements often share a role and a name (a "Delete" per row): the backend's
+                // own identity tells them apart.
+                let own = n.identity.clone().or_else(|| n.object_ref.clone());
+                (n.index, (n.role.clone(), n.name.clone(), own))
+            })
+            .collect();
         session.snapshot = Some(Snapshot {
             window,
             id,
             actions,
+            elements,
         });
     }
     let tree = format_tree(&nodes);

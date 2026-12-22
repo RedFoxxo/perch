@@ -394,20 +394,28 @@ fn written(p: Point) -> String {
     format!("[{},{}]", js::num(p[0]), js::num(p[1]))
 }
 
-/// The element's index and the snapshot it belongs to, or a refusal when another window was read since.
+/// The element's index and the snapshot it belongs to. Refused when another window was read
+/// since, or when a wait read a tree in which the e-ref is no longer what the model saw.
 fn element(index: u64, window: f64, session: &Session) -> Result<Map<String, Value>, Stop> {
-    match &session.snapshot {
-        Some(snapshot) if snapshot.window == window => {
-            let mut args = Map::new();
-            args.insert("element_index".into(), json!(index));
-            args.insert("snapshot_id".into(), json!(snapshot.id));
-            Ok(args)
-        }
-        _ => refused(format!(
+    let snapshot = session.snapshot.as_ref().filter(|s| s.window == window);
+    let seen = session.seen.as_ref().filter(|s| s.window == window);
+    let (Some(snapshot), Some(seen)) = (snapshot, seen) else {
+        return refused(format!(
             "read_window {} first: e{index} comes from its last read.",
             js::num(window)
-        )),
+        ));
+    };
+    let at = i64::try_from(index).ok();
+    if at.and_then(|i| seen.elements.get(&i)) != at.and_then(|i| snapshot.elements.get(&i)) {
+        return refused(format!(
+            "e{index} is not the element you saw, since window {} changed: read_window again.",
+            js::num(window)
+        ));
     }
+    let mut args = Map::new();
+    args.insert("element_index".into(), json!(index));
+    args.insert("snapshot_id".into(), json!(snapshot.id));
+    Ok(args)
 }
 
 /// Converts image pixels of a screenshot to the capture pixels the server takes. A point
@@ -930,7 +938,13 @@ pub async fn run(request: Request, ctx: &Ctx, session: &mut Session) -> Result<T
                 text(report, Vec::new())
             });
         }
-        Then::Tree => read::window_after(window, ctx, session).await,
+        Then::Tree => {
+            let after = read::window_after(window, ctx, session).await;
+            if after.as_ref().is_ok_and(|a| !a.is_error) {
+                session.show_snapshot();
+            }
+            after
+        }
         Then::Screenshot => read::screenshot(Some(window), 1024.0, None, ctx, session).await,
     };
     let after = after.unwrap_or_else(|why| failure(format!("Could not show the result: {why}")));
@@ -1031,7 +1045,14 @@ mod tests {
                             json!({ "index": 0, "role": "frame", "name": "App", "states": ["showing", "enabled"] }),
                         ];
                         for (i, (role, name)) in tree.iter().enumerate() {
-                            nodes.push(json!({ "index": i + 1, "parent_index": 0, "role": role, "name": name, "states": ["showing", "enabled"] }));
+                            let (name, states) = match name.strip_suffix(" (disabled)") {
+                                Some(name) => (name, vec!["showing"]),
+                                None => (*name, vec!["showing", "enabled"]),
+                            };
+                            // "Delete #2": a button named Delete, whose own id is 2.
+                            let (name, id) = name.split_once(" #").unwrap_or((name, ""));
+                            let object = (!id.is_empty()).then(|| format!(":1.5/accessible/{id}"));
+                            nodes.push(json!({ "index": i + 1, "parent_index": 0, "role": role, "name": name, "states": states, "object_ref": object }));
                         }
                         json!({ "snapshot_id": "s", "accessibility_tree": nodes })
                     }
@@ -1062,6 +1083,157 @@ mod tests {
             panic!("text expected")
         };
         (text.clone(), result.is_error)
+    }
+
+    /// A session in which the model has read window 7, and the backend it did so with.
+    async fn after_a_read(
+        trees: Vec<Vec<(&'static str, &'static str)>>,
+    ) -> (Arc<Scripted>, Ctx, Session) {
+        let backend = Scripted::new(trees);
+        let ctx = Ctx {
+            backend: backend.clone(),
+        };
+        let mut session = Session::default();
+        crate::tools::call(&ctx, &mut session, "read_window", &json!({ "window": 7 })).await;
+        (backend, ctx, session)
+    }
+
+    async fn act_on(ctx: &Ctx, session: &mut Session, steps: Value) -> String {
+        let result = run(request(steps), ctx, session).await.unwrap();
+        let Content::Text(text) = &result.content[0] else {
+            panic!("text expected")
+        };
+        text.clone()
+    }
+
+    fn performed(backend: &Scripted) -> usize {
+        let calls = backend.calls.lock().unwrap();
+        calls.iter().filter(|c| *c == "perform_action").count()
+    }
+
+    const CHANGED: &str =
+        "e1 is not the element you saw, since window 7 changed: read_window again.";
+
+    #[tokio::test]
+    async fn a_ref_is_not_reused_for_another_element_after_a_wait() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Archive")],
+            vec![("button", "Delete"), ("button", "Archive")],
+        ])
+        .await;
+        let text = act_on(
+            &ctx,
+            &mut session,
+            json!([{ "expect": "button \"Delete\"" }, { "action": "e1" }]),
+        )
+        .await;
+        assert_eq!(
+            text,
+            format!("1 ok expect button \"Delete\"\n2 refused action e1: {CHANGED}")
+        );
+        assert_eq!(performed(&backend), 0);
+    }
+
+    #[tokio::test]
+    async fn a_ref_is_not_reused_for_another_element_of_the_same_name() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Delete #1")],
+            vec![("button", "Delete #2"), ("button", "Delete #1")],
+        ])
+        .await;
+        let steps = json!([{ "expect": "button \"Delete\"" }, { "action": "e1" }]);
+        let text = act_on(&ctx, &mut session, steps).await;
+        assert_eq!(
+            text,
+            format!("1 ok expect button \"Delete\"\n2 refused action e1: {CHANGED}")
+        );
+        assert_eq!(performed(&backend), 0);
+    }
+
+    #[tokio::test]
+    async fn a_ref_stays_good_when_the_awaited_element_comes_after_it() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Archive")],
+            vec![("button", "Archive"), ("button", "Delete")],
+        ])
+        .await;
+        let text = act_on(
+            &ctx,
+            &mut session,
+            json!([{ "wait_for": "button \"Delete\"" }, { "action": "e1" }]),
+        )
+        .await;
+        assert!(text.ends_with("2 ok action e1"), "{text}");
+        assert_eq!(performed(&backend), 1);
+    }
+
+    #[tokio::test]
+    async fn a_ref_stays_good_when_only_the_state_of_its_element_changed() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Save (disabled)")],
+            vec![("button", "Save")],
+        ])
+        .await;
+        let text = act_on(
+            &ctx,
+            &mut session,
+            json!([{ "wait_for": "button \"Save\"" }, { "action": "e1" }]),
+        )
+        .await;
+        assert!(text.ends_with("2 ok action e1"), "{text}");
+        assert_eq!(performed(&backend), 1);
+    }
+
+    #[tokio::test]
+    async fn a_later_call_refuses_a_ref_that_a_wait_moved_until_the_model_sees_the_tree() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Archive")],
+            vec![("button", "Delete"), ("button", "Archive")],
+        ])
+        .await;
+        // `then: none`: the model is not shown what the wait read.
+        act_on(
+            &ctx,
+            &mut session,
+            json!([{ "expect": "button \"Delete\"" }]),
+        )
+        .await;
+        let text = act_on(&ctx, &mut session, json!([{ "action": "e1" }])).await;
+        assert_eq!(text, format!("1 refused action e1: {CHANGED}"));
+        assert_eq!(performed(&backend), 0);
+        crate::tools::call(&ctx, &mut session, "read_window", &json!({ "window": 7 })).await;
+        let text = act_on(&ctx, &mut session, json!([{ "action": "e1" }])).await;
+        assert_eq!(text, "1 ok action e1");
+    }
+
+    #[tokio::test]
+    async fn the_tree_shown_after_the_steps_gives_the_refs_their_new_meaning() {
+        let (backend, ctx, mut session) = after_a_read(vec![
+            vec![("button", "Archive")],
+            vec![("button", "Delete"), ("button", "Archive")],
+        ])
+        .await;
+        let args = json!({ "window": 7, "steps": [{ "expect": "button \"Delete\"" }] });
+        crate::tools::call(&ctx, &mut session, "act_window", &args).await;
+        let text = act_on(&ctx, &mut session, json!([{ "action": "e1" }])).await;
+        assert_eq!(text, "1 ok action e1");
+        assert_eq!(performed(&backend), 1);
+    }
+
+    #[tokio::test]
+    async fn a_wait_on_a_window_never_read_does_not_make_its_refs_usable() {
+        let backend = Scripted::new(vec![vec![("button", "Archive")]]);
+        let (text, is_error) = answer(
+            &backend,
+            json!([{ "expect": "button \"Archive\"" }, { "focus": true }, { "action": "e1" }]),
+        )
+        .await;
+        assert!(is_error);
+        assert_eq!(
+            text,
+            "1 ok expect button \"Archive\"\n2 ok focus\n3 refused action e1: read_window 7 first: e1 comes from its last read."
+        );
+        assert_eq!(performed(&backend), 0);
     }
 
     #[tokio::test]

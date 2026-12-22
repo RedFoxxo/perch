@@ -185,6 +185,7 @@ pub fn tree_of(records: &[Value], lines: &[String], bounds: Option<Frame>) -> Ve
                 "states": states,
                 "actions": actions_of(r).filter(|a| ACTIONS.contains(a)).collect::<Vec<_>>(),
                 "value": text("value").map(|v| json!({ "text": v })),
+                "identity": r.get("runtimeId").filter(|id| !id.is_null()).map(Value::to_string),
             })
         })
         .collect()

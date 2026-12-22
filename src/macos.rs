@@ -236,6 +236,7 @@ pub fn tree_of(lines: &[&str]) -> Vec<Value> {
     let mut nodes: Vec<Value> = Vec::new();
     let mut hide: Vec<Option<bool>> = Vec::new();
     let mut parents: Vec<i64> = Vec::new();
+    let titles = look_by(lines, titled);
     for raw in lines {
         let depth = raw.bytes().take_while(|b| *b == b'\t').count();
         let line = &raw[depth..];
@@ -294,6 +295,7 @@ pub fn tree_of(lines: &[&str]) -> Vec<Value> {
             "parent_index": parent,
             "role": "",
             "line": line,
+            "identity": titles.identity.get(&index).map(|at| format!("{at:?}/{:?}", titles.count.get(&at.0))),
             "states": states,
             "actions": actions,
         }));
@@ -327,8 +329,14 @@ fn kept(body: &str) -> String {
         // A settable element's value can follow its role without a label.
         return body[..body.find(" (").unwrap_or(body.len())].to_string();
     }
+    titled(body)
+}
+
+/// An element line without its traits and its value. Unlike `kept`, a settable element keeps
+/// its title, so two fields differ; an unlabelled value stays in and counts as part of it.
+fn titled(body: &str) -> String {
     // A link's query string can change while the link stays (a page's tracking).
-    let shown = short_links(&line.shown);
+    let shown = short_links(&split_line(body).shown);
     match shown.find(" Value: ") {
         Some(at) => shown[..at].trim_end_matches(',').to_string(),
         None => shown,
@@ -345,6 +353,11 @@ struct Look {
 }
 
 fn look(lines: &[&str]) -> Look {
+    look_by(lines, kept)
+}
+
+/// `look`, with each element named by `name`.
+fn look_by(lines: &[&str], name: fn(&str) -> String) -> Look {
     use std::hash::{Hash, Hasher};
     let mut look = Look::default();
     let mut parents: Vec<u64> = Vec::new();
@@ -360,7 +373,7 @@ fn look(lines: &[&str]) -> Look {
             .copied()
             .unwrap_or(0);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        (parent, kept(body)).hash(&mut hasher);
+        (parent, name(body)).hash(&mut hasher);
         let key = hasher.finish();
         let count = look.count.entry(key).or_default();
         let place = *count;
@@ -1308,6 +1321,32 @@ mod tests {
                 r#"perform_secondary_action {"action":"AXConfirm","element_index":"3","window":{"id":7}}"#,
                 r#"perform_secondary_action {"action":"AXPress","element_index":"2","window":{"id":7}}"#,
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn after_a_wait_an_e_ref_must_still_be_the_element_the_model_saw() {
+        let fake = Arc::new(Fake::default());
+        let ctx = crate::tools::Ctx {
+            backend: Arc::new(mac(&fake)),
+        };
+        let mut session = crate::tools::Session::default();
+        let form = "0 window\n\t1 button (disabled) Save\n\t2 text field (settable, string) Name\n\t3 text field (settable, string) Email";
+        fake.answer("get_window_state", state(form));
+        crate::tools::call(&ctx, &mut session, "read_window", &json!({ "window": 7 })).await;
+        // Save is enabled by the time of the wait, and the two fields have changed places.
+        let swapped = "0 window\n\t1 button Save\n\t2 text field (settable, string) Email\n\t3 text field (settable, string) Name";
+        fake.answer("get_window_state", state(swapped));
+        fake.answer("perform_secondary_action", text(swapped));
+        let steps = json!([{ "expect": "button Save" }, { "action": "e1" }, { "action": "e2" }]);
+        let args = json!({ "window": 7, "steps": steps, "then": "none" });
+        let result = crate::tools::call(&ctx, &mut session, "act_window", &args).await;
+        let crate::tools::Content::Text(report) = &result.content[0] else {
+            panic!("text expected")
+        };
+        assert_eq!(
+            report,
+            "1 ok expect button Save\n2 ok action e1\n3 refused action e2: e2 is not the element you saw, since window 7 changed: read_window again."
         );
     }
 

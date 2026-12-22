@@ -55,6 +55,11 @@ pub struct TreeNode {
     /// perch's own, from backends that get an element as a line of text (macOS): shown as it
     /// is, in place of the role and name.
     pub line: Option<String>,
+    /// The accessibility object behind the element (Linux), the same in every read while it lives.
+    pub object_ref: Option<String>,
+    /// perch's own, from the macOS and Windows backends: what tells the element from others,
+    /// its states and values aside.
+    pub identity: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -90,7 +90,8 @@ src/
     args.rs     reads arguments as the schemas describe them; first problem with its path; unknown names refused
     read.rs     read_windows, read_window, read_screenshot, read_status
     act.rs      act_window: step parsing, the refusals, one line per step, what comes back after; wait_for/expect
-                (`Condition`) read the tree through read::window and put the agent's last tree back as the baseline
+                (`Condition`) read the tree through read::window and put the agent's last tree back as the baseline;
+                an e-ref is sent only while it means what it did in the last tree shown (`Session::seen`)
   replay.rs     (test) replays tests/golden/transcripts.json against the tools, with both backends faked
 tests/golden/   tools.json (the released tools/list), scenarios.json and transcripts.json (recorded calls with
                 their answers), the fixture files

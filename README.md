@@ -391,8 +391,10 @@ about 4,900 characters (~1,200 tokens).
   button "Save": not found after 3000 ms; the window shows: [e1 frame …] …`.
   Role is the start of the element's line, text any part of it (case ignored);
   a bare `Save` matches any line with it. The timeouts count toward the 30 s of
-  waits per call. Reading for a wait replaces the e-refs of the last read, as
-  `read_window` does; the tree after the call still says what changed since
+  waits per call. A wait reads the tree without showing it, so afterwards an
+  e-ref works only while it is still the element you saw (its state may
+  have changed) and is refused otherwise, until a tree
+  is in an answer again. The tree after the call still says what changed since
   the one you saw. Works on Linux, Windows and macOS; a cancelled call stops reading.
 - ♻️ **Reused window ids.** If a window closed and another app got its id,
   `act_window` refuses instead of acting in the wrong app.

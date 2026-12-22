@@ -29,6 +29,16 @@ pub struct Snapshot {
     pub id: String,
     /// Each element's action names, first is the primary one.
     pub actions: HashMap<i64, Vec<String>>,
+    pub elements: Elements,
+}
+
+/// What each element index of a tree stands for: role, name and the backend's own identity. States and values are left out, so an element keeps its e-ref when they change.
+pub type Elements = HashMap<i64, (String, Option<String>, Option<String>)>;
+
+/// The elements of the last tree the model was shown: what its e-refs mean.
+pub struct Seen {
+    pub window: f64,
+    pub elements: Elements,
 }
 
 /// A screenshot's image size, and its image pixels per capture pixel.
@@ -43,12 +53,26 @@ pub struct Screenshot {
 #[derive(Default)]
 pub struct Session {
     pub snapshot: Option<Snapshot>,
+    /// Set only when a tree goes into an answer: the reads of a wait replace `snapshot` alone.
+    pub seen: Option<Seen>,
     /// Per window (`None`: the whole screen), the last screenshot.
     pub screenshots: HashMap<Option<u64>, Screenshot>,
     /// The windows perch last saw, to notice an id that was given to another app.
     pub windows: HashMap<u64, Window>,
     /// Per window, the tree text perch last sent, to send only what an action changed.
     pub trees: HashMap<u64, String>,
+}
+
+impl Session {
+    /// The last read's tree is in the answer: from now on the model's e-refs are its.
+    pub fn show_snapshot(&mut self) {
+        if let Some(snapshot) = &self.snapshot {
+            self.seen = Some(Seen {
+                window: snapshot.window,
+                elements: snapshot.elements.clone(),
+            });
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -245,7 +269,13 @@ pub async fn call(ctx: &Ctx, session: &mut Session, name: &str, args: &Value) ->
     };
     let answer = match call {
         Call::Windows => read::windows(ctx, session).await,
-        Call::Window(window) => read::window(window, ctx, session).await,
+        Call::Window(window) => {
+            let tree = read::window(window, ctx, session).await;
+            if tree.as_ref().is_ok_and(|t| !t.is_error) {
+                session.show_snapshot();
+            }
+            tree
+        }
         Call::Screenshot {
             window,
             max_edge,
