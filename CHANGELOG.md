@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The version lives in
 `Cargo.toml` and is reported by `perch --version` and to MCP clients in the
 server handshake.
 
-## Unreleased
+## 2.4.1 — 2026-12-22
 
 - After a `wait_for` or `expect` step, an e-ref could act on another element:
   the wait's read renumbered the tree without showing it. Such a ref is now
