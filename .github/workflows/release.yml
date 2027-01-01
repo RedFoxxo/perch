@@ -113,7 +113,7 @@ jobs:
           path: dist
           merge-multiple: true
       # Verify with: gh attestation verify <file> --repo RedFoxxo/perch
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/perch-*
